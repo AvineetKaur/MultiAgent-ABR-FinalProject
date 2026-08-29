@@ -1,0 +1,11 @@
+{
+  "switch_cost_weight": 2.0,
+  "stall_weight": 3.0,
+  "energy_weight": 1.5,
+  "marginal_utility_threshold": 0.4,
+  "low_buffer_scale_factor": 0.8,
+  "medium_buffer_scale_factor": 1.0,
+  "high_buffer_scale_factor": 1.2,
+  "changed": true,
+  "reasoning": "LIVE PROBE -- guardrail deliberately bypassed to test this recommendation directly. Original model reasoning: Based on recent sessions, a higher switch_cost_weight and stall_weight reduced energy consumption while keeping stalls within acceptable bounds."
+}

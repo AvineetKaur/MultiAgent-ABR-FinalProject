@@ -1,0 +1,11 @@
+{
+  "switch_cost_weight": 1.0,
+  "stall_weight": 1.5,
+  "energy_weight": 0.8,
+  "marginal_utility_threshold": 0.2,
+  "low_buffer_scale_factor": 0.95,
+  "medium_buffer_scale_factor": 1.0,
+  "high_buffer_scale_factor": 1.05,
+  "changed": true,
+  "reasoning": "LIVE PROBE -- guardrail deliberately bypassed to test this recommendation directly. Original model reasoning: The 'good' context had the best performance, but there was still some energy consumption that could be reduced without compromising quality too much. Lowering switch_cost_weight and energy_weight slightly while keeping stall_weight low helps achieve this."
+}

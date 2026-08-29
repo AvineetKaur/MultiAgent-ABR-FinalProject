@@ -1,0 +1,11 @@
+{
+  "switch_cost_weight": 0.7,
+  "stall_weight": 0.8,
+  "energy_weight": 2.0,
+  "marginal_utility_threshold": 0.4,
+  "low_buffer_scale_factor": 0.9,
+  "medium_buffer_scale_factor": 1.0,
+  "high_buffer_scale_factor": 1.3,
+  "changed": true,
+  "reasoning": "LIVE PROBE -- guardrail deliberately bypassed to test this recommendation directly. Original model reasoning: In good network conditions, reducing switch_cost_weight and energy_weight further improved QoE without compromising on quality."
+}

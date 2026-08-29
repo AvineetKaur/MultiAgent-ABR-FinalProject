@@ -1,0 +1,11 @@
+{
+  "switch_cost_weight": 1.5,
+  "stall_weight": 2.0,
+  "energy_weight": 1.0,
+  "marginal_utility_threshold": 0.3,
+  "low_buffer_scale_factor": 0.9,
+  "medium_buffer_scale_factor": 1.0,
+  "high_buffer_scale_factor": 1.1,
+  "changed": true,
+  "reasoning": "LIVE PROBE -- session-start default mirrors the moderate-context probe value above."
+}

@@ -1,0 +1,11 @@
+{
+  "switch_cost_weight": 0.7,
+  "stall_weight": 1.5,
+  "energy_weight": 1.2,
+  "marginal_utility_threshold": 0.4,
+  "low_buffer_scale_factor": 0.9,
+  "medium_buffer_scale_factor": 1.0,
+  "high_buffer_scale_factor": 1.1,
+  "changed": true,
+  "reasoning": "LIVE PROBE -- guardrail deliberately bypassed to test this recommendation directly. Original model reasoning: The 'moderate' context has shown that a balance between switch_cost_weight and energy_weight is key to maintaining good QoE without excessive energy consumption."
+}

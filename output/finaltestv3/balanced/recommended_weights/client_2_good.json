@@ -1,0 +1,11 @@
+{
+  "switch_cost_weight": 1.0,
+  "stall_weight": 2.0,
+  "energy_weight": 0.8,
+  "marginal_utility_threshold": 0.35,
+  "low_buffer_scale_factor": 0.95,
+  "medium_buffer_scale_factor": 1.0,
+  "high_buffer_scale_factor": 1.05,
+  "changed": true,
+  "reasoning": "LIVE PROBE -- guardrail deliberately bypassed to test this recommendation directly. Original model reasoning: The 'good' context had the lowest stall_count and forced_downgrade_count, indicating that quality switches were minimal. Adjusted weights to further optimize energy efficiency without compromising QoE."
+}

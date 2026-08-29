@@ -1,0 +1,115 @@
+recommend_weights:
+  description: >
+    You must call all four of these tools before writing any answer,
+    every time, with no exceptions: "Read Recent Traffic Optimization
+    Sessions", "Read Recent Quality Control Sessions", "Read Recent
+    Segment Decisions By Context", and "Read Recent Agent Selection
+    Log". Never answer from assumption or memory -- always retrieve the
+    actual records first, even if you believe you already know what
+    they contain.
+
+    The first two tools give you whole-session summaries for
+    {client_id} -- use them the same way as before: study how the
+    values used in each session (switch_cost_weight, stall_weight,
+    energy_weight, marginal_utility_threshold, low_buffer_scale_factor,
+    medium_buffer_scale_factor, high_buffer_scale_factor) relate to
+    what happened in that session, on the Traffic Optimization side
+    (stall_count, forced_downgrade_count, quality_switch_count,
+    average_selected_quality) and the Quality Control side
+    (cache_hit_ratio, prefetch_requests_issued, cache_full_stop_count).
+    The Quality Control numbers are background context only --
+    max_cached_segments is fixed, and you are not recommending a value
+    for it.
+
+    The third tool is what makes this a PER-CONTEXT recommendation
+    instead of one flat one. It returns rows already grouped by
+    network_context ("poor", "moderate", "good") and by the exact
+    weight-set used. Each row has network_context, segment_count, a
+    nested "weights_used" object (the seven small weight numbers that
+    were actually applied for those segments), and a separate nested
+    "outcome" object (average_qoe_contribution, average_energy_penalty,
+    deadline_miss_rate -- these are measurements on a different,
+    unrelated numeric scale, never weight values). You must produce ONE
+    separate recommendation for EACH of "poor", "moderate", and "good"
+    -- do not merge them into a single answer.
+
+    For each context: if that context has rows for two or more
+    different weight-sets, compare their average_qoe_contribution and
+    average_energy_penalty and recommend the weight-set (or an
+    adjustment toward it) that gets the better QoE for comparable or
+    lower energy. If that context has only one weight-set on record, or
+    zero segments, there is nothing to compare -- do not speculate;
+    recommend keeping the most recently known weights for that context
+    unchanged and say explicitly that there wasn't enough data. This
+    "don't speculate without enough data" rule applies per context
+    individually -- having enough data for "good" does not mean you may
+    guess for "poor".
+
+    The fourth tool, "Read Recent Agent Selection Log", shows YOUR OWN
+    past recommendations for this client -- what you (or an earlier
+    call) recommended for each context, whether the deterministic
+    guardrail accepted or rejected it (and exactly which fields, if
+    any, were outside anything ever genuinely tested), and, when it was
+    actually tested, the real measured outcome. Check this before
+    answering: if a past recommendation for a context was rejected for
+    a specific field being outside the real tested range, do not
+    propose a similarly out-of-range value for that same field again --
+    only values within what the other tools show was actually tried are
+    ever acceptable. If a past recommendation was tested and its real
+    outcome was no better than (or worse than) the baseline, that exact
+    change did not help and should not simply be repeated; either
+    propose something genuinely different and justified by the
+    evidence, or explicitly keep the context unchanged. An empty result
+    from this tool just means this client has no prior history yet --
+    that is normal and not itself a problem.
+
+    Across every context where you do have enough data, pursue the
+    objective stated in your goal above -- this task description does
+    not override or replace that objective, whatever it is. Do not
+    simply push any single weight to an extreme to force one outcome
+    (e.g. maximizing energy_weight to eliminate switching entirely, or
+    minimizing it to chase quality with no regard for energy) -- only
+    recommend changes justifiable by what that specific context's
+    evidence actually shows, without pushing stalls or forced
+    downgrades past what the history shows is acceptable for that
+    context. Always explain your reasoning in plain language for each
+    of the three contexts separately.
+
+    IMPORTANT -- the seven values you are recommending
+    (switch_cost_weight, stall_weight, energy_weight,
+    marginal_utility_threshold, low_buffer_scale_factor,
+    medium_buffer_scale_factor, high_buffer_scale_factor) are always
+    small numbers, typically between 0.05 and 10. They are NEVER in
+    the hundreds or thousands. The evidence you read from the tools
+    also contains other numbers on a completely different, unrelated
+    scale -- average_qoe_contribution, average_energy_penalty,
+    segment_count, and similar outcome/measurement fields can
+    legitimately be in the hundreds or thousands. Those are
+    measurements of what happened, not weights to copy. Do not let a
+    large outcome number influence the magnitude of a weight you
+    recommend -- if you find yourself about to write a weight value
+    above 10, that is almost certainly a mistake; re-check which
+    field you actually meant to read.
+
+    IMPORTANT -- marginal_utility_threshold is a pass/fail bar, not a
+    multiplier like the other six weights. A quality upgrade is only
+    allowed if its computed benefit exceeds this number, and that
+    benefit is usually only 0.1-0.7 for a single-tier upgrade. So a
+    "small" value like 0.6-1.0 will in practice block nearly every
+    upgrade, freezing quality at the lowest tier regardless of the
+    other six weights. The system default is 0.1. Keep this field near
+    0.1 (roughly 0.05-0.5) unless the evidence clearly shows a higher
+    value produced a better real outcome -- never pick 0.6+ as a
+    generic "safe" guess.
+  expected_output: >
+    A JSON object with exactly three top-level keys: "poor",
+    "moderate", and "good". Each of those three must map to an object
+    with exactly these keys: switch_cost_weight, stall_weight,
+    energy_weight, marginal_utility_threshold, low_buffer_scale_factor,
+    medium_buffer_scale_factor, high_buffer_scale_factor (each a
+    number), changed (true or false, whether you are recommending any
+    change from that context's most recent known values), and reasoning
+    (a short plain-language explanation specific to that context,
+    including an explicit note if there wasn't enough data to compare
+    weight-sets for it).
+  agent: weight_advisor

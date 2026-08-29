@@ -1,0 +1,1068 @@
+\documentclass[MScCS]{uccthesis}
+\usepackage{float}
+\usepackage{tabularx}  
+\usepackage{array}     
+\usepackage{booktabs} 
+
+\title{The \texttt{Multi-Agent Optimization for Quality-Energy Adaptive Video Streaming}}
+\author{AVINEET KAUR}
+\supervisor{Dr Ahmed Zehran}
+\secondreader{Prof. Cormac Sreenan}
+\date{\today}
+
+\newcommand*{\COMMAND}[1]{\texttt{\textbackslash #1}}
+\newcommand*{\COMMANDWITHARGUMENT}[2]{\texttt{\textbackslash #1}\{#2\}}
+
+\addbibresource{mybib.bib}% should be in preamble
+
+
+\abstract{%
+
+Adaptive video-streaming systems must respond to changing network conditions while maintaining good video quality and controlling energy use. This can be difficult in edge environments, where several clients may share limited network, caching and processing resources. This exploratory study investigates whether multi-agent collaboration and reasoning can recommend controller parameters that improve the balance between Quality of Experience (QoE) and modelled energy cost in adaptive video streaming.
+
+An event-driven simulator was developed to represent video clients, adaptive bitrate selection, playback buffers, edge caching, prefetching, remote retrieval and transcoding. Real-time streaming decisions remained rule-based and deterministic. After completed sessions, a CrewAI-based Supervisor examined the recorded results and recommended new parameters for future runs. Three advisor personas were considered: energy-focused, QoE-focused and balanced. Their results were compared with a non-agentic baseline that used fixed parameters.
+
+Among the agentic configurations, the balanced persona produced the strongest overall results and achieved a higher mean QoE than the baseline. However, this was accompanied by more quality switching and a higher modelled transition penalty. The energy-focused and QoE-focused personas behaved more similarly than expected and did not consistently outperform the baseline. These findings suggest that changing an agent's stated objective alone may not be sufficient to produce clearly different and reliable parameter recommendations.
+
+Overall, the study shows that agentic reasoning has potential as an offline method for tuning a streaming controller, but its recommendations require careful validation. The findings are exploratory and are limited by the bandwidth traces used and by the use of a modelled energy penalty instead of direct GPU power measurements.
+
+}
+%\dedication{%
+%   Your dedication here.
+%}
+
+%\acknowledgement{%
+%   Your acknowledgement here.
+%}
+
+\renewcommand\addToFrontMatter[0]{%
+}
+
+\begin{document}
+
+
+
+    \chapter{Introduction}
+    The rapid expansion of video-driven digital services has fundamentally reshaped modern distributed computing infrastructures. According to Cisco's Visual Networking Index forecast, video traffic was projected to account for approximately 82 \% of global internet traffic by 2022, making it the dominant workload on modern networks.
+    
+    The exponential growth of video-centric applications and intelligent services has fundamentally reshaped modern networked systems. To meet strict latency and bandwidth requirements, computation is increasingly being moved from centralized cloud infrastructures to distributed edge environments. In such architectures, video processing tasks such as transcoding, bitrate adaptation, and quality optimization are executed closer to end users. However, this shift introduces significant challenges in scalability, energy efficiency, and coordination across distributed edge nodes.
+    
+    A major concern in distributed edge systems is energy-efficient scalability, particularly in GPU-enabled environments. Video transcoding and adaptive streaming workloads are computationally intensive and frequently offloaded to GPUs for acceleration. While GPUs significantly improve throughput and latency, they also consume substantial power, especially under high parallel workloads. As the number of concurrent video streams increases, edge systems must scale processing capacity without causing disproportionate increases in energy consumption. Therefore, an energy-efficient scalable system in this context refers to a GPU-aware distributed architecture that can handle increasing workloads while maintaining controlled energy growth and acceptable Quality of Experience (QoE).
+    
+    The core research problem addressed in this thesis is to determine how multi-agent collaboration mechanisms influence energy-efficient scalability in distributed edge video streaming systems. Specifically, the research investigates the impact of agentic versus non-agentic distributed control designs on system-level performance in GPU-enabled, DASH-based streaming environment.
+    
+    In agentic multi-agent systems, each agent continuously learns or adapts its policy while other agents are simultaneously updating theirs. As a result, from the perspective of any individual agent, the environment becomes non-stationary, since the behavior of other agents is constantly changing. This non-stationarity complicates convergence analysis, reduces training stability, and makes overall system performance less predictable. Furthermore, in collaborative settings, determining how individual agent actions contribute to system-level outcomes introduces an additional layer of complexity. When metrics such as Quality of Experience (QoE) improve or overall energy consumption increases, it becomes difficult to identify which agent's decisions were responsible and how learning signals or rewards should be properly distributed among agents. In contrast, non-agentic systems do not face this complexity to the same degree, as decisions are made by a single controller or by agents that do not explicitly coordinate, thereby simplifying attribution and convergence behavior.
+   
+    Adaptive bitrate streaming operates in an environment where network capacity can change significantly during a single viewing session. A connection that can support a high-quality video segment at one moment may become congested or unstable before the next segment is requested. The streaming system must therefore make a sequence of closely related decisions rather than selecting one video quality for the entire session. Each decision affects not only the quality of the next segment but also the amount of video available in the playback buffer and the choices that can safely be made afterwards.
+
+    \section{Challenges}
+    
+    Higher-bitrate representations usually provide better visual quality, but their larger file sizes require more time and bandwidth to download. If the selected segment does not arrive before the playback buffer is exhausted, playback stops until additional data becomes available. This interruption, commonly described as rebuffering or stalling, can have a greater negative effect on the viewing experience than temporarily reducing video quality. Selecting the lowest representation at all times would reduce this risk, but it would also waste available network capacity and unnecessarily limit the quality delivered to users with stronger connections.
+    
+    The controller must consequently balance several objectives. It should make effective use of the available throughput, preserve sufficient buffered video, avoid stalls, and limit frequent or abrupt quality changes. These objectives can conflict. For example, increasing the bitrate may improve the quality of one segment while reducing the buffer margin available for subsequent segments. Similarly, rapidly changing between high and low representations may allow the player to react to network fluctuations, but the resulting quality oscillation can itself be distracting. The decision process must therefore consider the likely consequences of a quality selection rather than choosing the highest bitrate that appears feasible at that instant.
+
+   Figure~\ref{fig:adaptive-streaming-challenges} illustrates the relationship between changing network conditions, bitrate selection, segment download time, and playback-buffer behaviour. The upper curve represents network throughput changing over time. Since a bitrate decision is made at every segment boundary, the suitability of each decision depends on both the available throughput and the amount of video already stored in the playback buffer.
+
+   Segments 1 and 2 represent relatively safe decisions made while sufficient network capacity is available. These segments are downloaded quickly, allowing the buffer to remain at a stable level. During Segment 3, the available throughput begins to decrease. The orange decision marker indicates a warning condition that the segment requires more time to download, and the buffer margin becomes smaller. Segment 4 illustrates a critical decision. The selected representation is too demanding for the available network conditions, resulting in a long download. Playback continues consuming the previously buffered video during this transfer, eventually reducing the buffer level to zero and causing rebuffering. When the network subsequently recovers, Segment 5 is downloaded more quickly and the playback buffer begins to increase again.
+
+   \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=\textwidth]{Figures/Adaptive_Bitrate_challenges.png}
+      \caption{Relationship between variable network throughput, bitrate selection, segment download time, and playback-buffer behaviour.}
+      \label{fig:adaptive-streaming-challenges}
+   \end{figure}
+
+   The introduction of an edge server creates further opportunities and challenges. Video segments stored close to the client can be delivered without repeatedly retrieving them from the remote server. The edge can also prefetch segments that it predicts will be requested in the near future. When the prediction is correct, the required segment may already be available by the time the client requests it, reducing retrieval delay and dependence on the remote connection.Prefetching is not free, however. A prefetched segment may never be requested, particularly when the selected representation changes or the session ends earlier than expected. In that case, network capacity, cache space, and processing energy have been consumed at the cost of user experience. The cache must therefore be evaluated not only by the number of hits it produces but also by the amount of work that is eventually unused.
+
+   Transcoding introduces another important trade-off. If the representation available at the edge does not match the quality selected for delivery, the segment may need to be converted. This operation consumes computational resources and adds processing latency. When several clients require transcoding at approximately the same time, their jobs may compete for the same GPU or processing unit. A quality decision that appears suitable from a network perspective may therefore become undesirable when the compute resource is heavily loaded.
+
+   These dependencies make isolated calculations insufficient for studying the complete system. Network transfers, cache operations, transcoding jobs, segment arrivals, buffer consumption, and playback stalls must be represented on a common simulated timeline. An event-driven design is used for this purpose. Every important action is represented as a timestamped event, allowing the simulator to reproduce the order in which streaming, caching, and playback activities occur across multiple clients.
+
+   A final challenge involves parameter selection. The proposed quality controller contains weights that determine the relative importance of switching cost, predicted stalling, and transcoding energy along with quality buffer level decision parameters like low buffer,mid buffer and high buffer points. A deterministic controller using fixed weights is fast, explainable, and reproducible, but a single configuration may not perform equally well under stable, congested, and rapidly changing network conditions. Selecting suitable values manually also becomes difficult when caching and compute-related objectives are considered alongside playback quality.
+   Selecting of the best combination of parameters in itself is a grid search problem which cannot be solved manually.
+
+   A Crew-AI Supervisor may provide a way to examine historical session records and recommend revised parameter values. Nevertheless, such recommendations cannot be assumed to be correct. Language models may misinterpret metrics, make unsupported conclusions from insufficient data, or produce different responses to similar inputs. For this reason, the central research question is not whether an LLM should replace the real-time ABR controller. Instead, this thesis investigates whether an offline agentic Supervisor can provide useful parameter recommendations while the time-sensitive segment decisions remain deterministic, inspectable, and reproducible.
+   
+   \section{Proposed solution}
+
+   To address the challenges described above, the simulator was developed in four phases. Introducing the complete architecture at once would have made it difficult to determine whether a change in behaviour was caused by the streaming logic, edge caching, transcoding, or the supervisory component. By extending the same simulator gradually, each new capability could be studied while preserving the behaviour that had already been implemented and tested.
+
+
+   Phase~1 establishes a deterministic streaming baseline. It models the basic interaction between the client and the streaming server, including segment requests, adaptive bitrate selection, buffer updates and playback stalls. Phase~2 extends this baseline with edge-assisted delivery, caching and prefetching. Phase~3 introduces a marginal-utility controller and a shared-compute model so that video quality, rebuffering risk, quality switching and transcoding energy can be considered together. Finally, Phase~4 adds a Crew-AI Supervisor Agent that looks at the results of completed sessions and recommends revised parameters for later runs.
+
+   Figure~\ref{fig:Four-phases-of-Simulator} summarises how the system develops across these four phases.
+
+   \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=\textwidth]{Figures/four_phases_pipeline.png}
+      \caption{The four phases used to develop the proposed system.}
+      \label{fig:Four-phases-of-Simulator}
+   \end{figure}
+
+   The proposed design supports a controlled comparison between agentic and non-agentic operation. In both configurations, the simulator, network traces, client behaviour, controller rules and performance measures remain unchanged. In the non-agentic configuration, the controller uses fixed parameters. In the agentic configuration, those parameters are based on the recommendations from the Supervisor Agent. This ensures that any difference in performance can be linked to the supervisory recommendations rather than to a different streaming implementation.
+
+   The LLM is intentionally kept outside the real-time, per-segment decision process. Bitrate and delivery decisions must be made quickly, consistently and repeatedly during a streaming session. Using an LLM for every decision would introduce latency, additional cost and non-deterministic behaviour. Instead, the Supervisor works offline after a session has finished. It examines the recorded results and suggests parameter changes for a later session, while the deterministic controller remains responsible for all time-sensitive streaming decisions.
+      
+   \section{Research Objectives and Questions}
+
+   The aim of this research is to investigate whether Crew-AI Supervisor Agent can improve the performance of an adaptive video-streaming system without taking control of its real-time decisions. Instead of selecting the quality of individual segments, the Supervisor reviews the results of completed sessions and recommends new weights for the existing Quality Control and Traffic Optimisation rules. The main question is whether these recommendations lead to a better Quality of Experience (QoE) and energy saving than using the same rule-based system with fixed weights.
+
+   This distinction is important. The proposed system is not intended to demonstrate that agentic design can replace a conventional adaptive bitrate controller. Real-time streaming decisions must be made quickly and consistently, whereas an LLM response may introduce delay and may not always produce the same answer. The Supervisor is therefore used at a slower timescale, between sessions, where it can examine historical results without affecting ongoing playback.
+
+   \subsection{Research Objectives}
+
+   The first objective is to develop a reliable event-driven simulator for adaptive video streaming. The simulator must represent the main activities that take place during a streaming session, including mpd request and response,segment requests, variable network conditions, bitrate selection, buffer consumption, and playback stalls. The simulation will also store logs on segment-level decisions and session outcomes in CSV and JSON files for later analysis.
+
+   The second objective is to extend the basic streaming model to an edge-assisted system for improved performance and reduced stalls. This includes introducing an edge server, a remote server and client specific virtual clients and real clients. It also implements the functionality of segment caching i.e prefetching.
+   The extended model must distinguish between local cache hits, remote retrievals, useful prefetching, and prefetched segments that are never requested.
+   
+   The third objective is to introduce rule-based Traffic Optimisation. This component coordinates the way segments are delivered and processed by considering cache availability, remote retrieval, prefetching, and transcoding. A shared compute model is also required so that the simulator can represent situations in which several clients compete for the same transcoding resource.
+   
+   The fourth objective is to record the behaviour of Quality Control and Traffic Optimisation in a structured shared-memory format. These records must contain enough information to describe the decisions made during a session, their consequences, and the resulting QoE score.
+   Traffic Optimisation is the component that makes the actual quality decision for each segment: it calculates a marginal utility for every candidate bitrate, weighing the benefit of switching against the cost of doing so, the risk of a stall, and whether the switch would require transcoding to a different representation, and only changes quality when this value is more than the threshold.
+   
+   The final objective is to introduce a Supervisor Agent that reads the completed session records from the shared memory and recommends separate weights for Quality Control and Traffic Optimisation. The recommendations must be validated before they are used. The agentic configuration can then be compared with the fixed-weight, non-agentic configuration under the same simulation conditions.
+
+   \subsection{Research Questions}
+
+    The main research question is:
+
+\begin{quote}
+\textbf{RQ1:} Can an offline Supervisor Agent improve the QoE of an adaptive video-streaming system by recommending new weights for its rule-based Quality Control and Traffic Optimisation components?
+\end{quote}
+
+Several supporting questions are used to examine this issue in more detail:
+
+\begin{quote}
+\textbf{RQ2:} How do the Supervisor's recommendations affect delivered video quality, playback stalls, and quality switching when compared with fixed Quality Control weights?
+\end{quote}
+
+\begin{quote}
+\textbf{RQ3:} How do the recommended Traffic Optimisation weights affect cache use, remote retrieval, prefetching, transcoding activity, and energy consumption?
+\end{quote}
+
+\begin{quote}
+\textbf{RQ4:} Are any improvements produced by the agentic configuration consistent across stable, congested, and rapidly changing network conditions?
+\end{quote}
+
+\begin{quote}
+\textbf{RQ5:} Under which conditions does agentic supervision fail to improve the system or produce a lower QoE than the non-agentic configuration?
+\end{quote}
+
+    
+    \subsection{Evaluation Perspective}
+    
+    The final QoE score provides a useful summary of session performance, but it cannot explain every difference between the two configurations. Two sessions may receive similar overall scores while behaving differently. For example, one configuration may deliver higher quality but cause more rebuffering, while another may maintain smoother playback at a lower average representation.
+    
+    The evaluation will therefore consider the QoE score together with its underlying measurements. These include delivered quality, total stall duration, quality-switching behaviour, cache hits, remote retrievals, useful and unused prefetching, transcoding delay, compute-queue waiting time, and modelled energy consumption.
+    
+    The experiments will use different bandwidth traces and workload conditions because a set of weights that performs well under stable bandwidth may not remain effective when throughput changes rapidly or processing units become overloaded. Cases in which the Supervisor does not improve performance will also be reported. These results are necessary for understanding the limitations of agentic supervision and for determining whether its additional complexity is justified.
+
+    \section{Thesis Overview}
+    
+    This thesis investigates the use of agentic supervision in an energy-aware adaptive video-streaming system. The study is concerned with a practical question: whether an offline supervisory agent can use the results of previous streaming sessions to improve the configuration of a deterministic controller. The purpose of the agent is not to replace the existing adaptive bitrate mechanism or to make individual segment decisions. Instead, it supports the system by reviewing historical performance and recommending parameter values that may provide a better balance between energy consumption and Quality of Experience.
+    
+    Energy saving is the main focus of the research. Within the proposed system, transcoding energy can be consumed when the selected video quality differs from the quality previously delivered or from the prefetched representation available at the edge. Energy may also be spent on prefetched segments that are processed and stored but never delivered to the client. These two forms of energy use are examined together because both can represent processing work that does not provide sufficient benefit to the viewer. The research therefore considers whether unnecessary quality changes and unused prefetching can be reduced without causing an unacceptable decrease in delivered quality or an increase in playback problems.
+    
+    The study is carried out using a deterministic, event-driven simulator developed for multiple video clients. The simulator provides a controlled environment in which network transfers, segment requests, caching, prefetching, playback behaviour, and quality-selection decisions can be observed on the same simulated timeline. Recorded 5G bandwidth traces are used to represent changing network conditions. This makes it possible to repeat experiments under the same conditions and compare different controller configurations fairly.
+    
+    The proposed architecture separates the real-time streaming process from the slower agentic adaptation process. Segment-level decisions remain deterministic and are produced by the existing Quality Control and Traffic Optimisation functions. The supervisory agent operates after streaming results have been recorded. It examines the relationship between the parameter values used during previous sessions and the outcomes observed during those sessions.
+    
+    This separation is important for both performance and experimental reliability. Real-time streaming decisions must be made quickly, and the same inputs should produce the same result when an experiment is repeated. Placing a language model directly within the segment-selection process could introduce additional response time and variation between runs. By using the model as an offline advisor, the system retains deterministic real-time behaviour while still allowing historical evidence to influence future configurations.
+    
+    The supervisory process is supported by structured shared memory. Rather than relying on one overall session score, the framework records information at different levels of detail. Session-level records describe the overall behaviour of the quality controller and the caching system, while segment-level records connect individual decisions with their network context and observed outcomes. This allows the Weight Advisor to consider how different parameter settings behave under poor, moderate, and good network conditions.
+    
+    Context-specific analysis is a central part of the study. A parameter setting that performs well during stable and high-bandwidth conditions may not be appropriate when throughput is limited or highly variable. For example, the controller may need to behave more conservatively when the network is poor, while good conditions may provide more opportunity to increase quality. The same reasoning applies to caching and prefetching: a larger cache may be useful in one situation but may increase unused speculative work in another. The agent therefore produces separate recommendations for each network context instead of applying one configuration to every condition.
+    
+    The use of a language-model-based advisor also introduces a reliability concern. A model may recommend new values even when the available records do not provide enough evidence for a meaningful comparison. To address this issue, the implementation includes a deterministic guardrail. A recommendation is not applied unless at least two distinct parameter configurations have been tested within the relevant network context. When sufficient comparative evidence is unavailable, the existing values remain unchanged. This ensures that parameter changes are supported by recorded observations rather than by unsupported assumptions made by the model.
+    
+    The experimental design compares an agent-assisted configuration with a non-agentic baseline. Both configurations use the same videos, bandwidth traces, event-driven simulation, cache behaviour, quality-selection logic, and performance calculations. In the baseline configuration, the controller parameters remain fixed. In the agent-assisted configuration, the same controller can use recommendations generated from previous session records. Because the underlying streaming system remains unchanged, differences in performance can be examined in relation to the supervisory adaptation.
+    
+    The main evaluation concerns the modelled energy penalty produced by the two configurations. Energy results are not considered in isolation because a reduction could be achieved in an undesirable way, such as permanently selecting the lowest representation or avoiding useful prefetching. The evaluation therefore also examines delivered quality, quality-switching behaviour, stalls, rebuffering duration, deadline misses, forced downgrades, cache hits and misses, and prefetch utilisation. Together, these measurements provide a more complete view of whether energy saving has been achieved without damaging the streaming experience.
+    
+    The study also considers performance at both client and network-context levels. Examining only an overall average could hide important differences. A configuration might work well for clients with strong connections while performing poorly for clients using difficult bandwidth traces. Similarly, an improvement observed under good network conditions might not occur when the network is poor. Reporting results separately makes it possible to identify where agentic supervision is beneficial, where it has little effect, and where it may produce an undesirable outcome.
+    
+    The energy results reported in this thesis are based on a modelled penalty rather than direct measurements of electrical power. The current implementation assigns different processing costs to quality conversions according to the direction and distance of the change between bitrate tiers. This provides a consistent basis for comparing controller behaviour within the simulator. However, the resulting values should be interpreted as relative energy costs or energy-saving potential, not as physical measurements in joules or watt-hours. Direct GPU power monitoring would be required before making claims about real-world electricity savings.
+    
+    The thesis is organised into eight chapters. Following this introduction, Chapter 2 reviews previous research on adaptive bitrate streaming, Quality of Experience, edge-assisted video delivery, caching, prefetching, video transcoding, energy-aware computing, and agentic optimisation. The purpose of the review is to establish the technical background of the study and identify the gap addressed by the proposed framework.
+    
+    Chapter 3 presents the architecture and design of the system. It explains the main components of the simulator, the relationship between the clients, VirtualClients, edge server, remote server, network models, and event-processing mechanism. It also describes the separation between deterministic streaming decisions and offline supervisory adaptation.
+    
+    Chapter 4 describes the research methodology. It defines the agentic and non-agentic configurations, identifies the experimental variables and controlled conditions, and explains the bandwidth traces and video data used during evaluation. The chapter also defines the energy and QoE measurements and describes how results are compared across clients and network contexts.
+    
+    Chapter 5 presents the implementation of the framework. It explains how the event-driven simulator was constructed, how quality decisions are made, how cache and prefetch behaviour are recorded, and how the shared-memory records are produced. It also describes the CrewAI Weight Advisor, its data-reading tools, its expected recommendation format, and the deterministic validation applied before recommendations are used.
+    
+    Chapter 6 presents the experimental results. It begins with the behaviour of the non-agentic baseline and then examines the effects of different controller weights. The agent-assisted results are compared with the baseline using the same simulation conditions. The analysis considers energy, QoE, playback, caching, and prefetch outcomes and separates the results by client and network context.
+    
+    Chapter 7 discusses the findings in relation to the research questions. It considers whether the supervisory agent improves the energy-QoE balance, explains the conditions under which recommendations are useful, and examines cases in which adaptation does not improve performance. The chapter also discusses the reliability of the recommendations and the implications of using deterministic validation around an LLM-based component.
+    
+    Finally, Chapter 8 summarises the main findings and contributions of the research. It discusses the limitations of the simulation and energy model and identifies areas for future development. These include calibrating the model through direct GPU energy measurements, evaluating additional bandwidth traces and videos, increasing the number of concurrent clients, and comparing the agentic approach with conventional parameter-optimisation methods.
+    
+    Overall, the thesis provides a controlled investigation of how offline agentic supervision can support an energy-aware adaptive video-streaming system. Its main contribution lies in combining deterministic real-time streaming decisions with historical, context-aware parameter adaptation while retaining safeguards against unsupported recommendations.
+
+    \chapter{Background}
+
+    This chapter helps to build the background and related work for the project on comparing the agentic and non-agentic design in the distributed edge video streaming environment.The main goal of the project is to examine whether coordinated multi-agent orchestration can reduce the energy consumption while maintaining the video streaming quality in edge environments.
+
+    This introduces five core building-block concepts that are required for this project. These are : edge computing, adaptive video streaming, GPU-aware energy management, and multi-agent coordination.
+
+
+    \section{Background Concepts and Technologies}
+
+    \subsection{Edge Computing}
+    Edge computing is a distributed computing framework whose infrastructures reside at the edge of the networks. The edge is a type of networking device that connects different networks and often can control the underlying network infrastructure equipment. For example, a router serving as a gateway that connects an internal local area network to the internet can be considered as a network edge. The edge computing infrastructure can host applications and allow them to be placed closer to the sources of data and users. With such proximity, edge computing can reduce response times, provide faster insights, and support better bandwidth availability toward the cloud server.Specifically, it enhances the traditional cloud-to-thing systems with a distributed edge network that consists of shared edge devices and allows services to be deployed on them.\parencite{EdgeComputingACM_2024}.
+
+    Edge computing moves selected storage functions away from a distant central cloud and places them closer to the devices and users that produce or consume data. An edge node may be a small server, gateway, base station or another network-connected device with sufficient processing capacity. Its purpose is not necessarily to replace the cloud. In many systems, the edge and cloud work together: the cloud provides large-scale storage and coordination, while the edge handles tasks that benefit from a faster local response. This arrangement can reduce communication delay and avoid sending every item of data across the wider network.\parencite{EdgeComputing,EgdeComputingVision}.
+
+    For this project, edge computing is important because the video processing pipeline is not handled by only one central server. Instead, multiple edge nodes are working together to serve users, transcode content, and make control decisions  with limited available resources and memory. This means the system behaves as a distributed control problem rather than a simple single-server optimisation problem.
+    
+    \subsection{Adaptive Video Streaming and DASH}
+
+    Edge video streaming is a distributed systems problem in which multiple edge nodes  should jointly work to support user demand while operating on limited resources.
+    To deal with dynamic network conditions and heterogeneous user devices, adaptive bitrate streaming (ABR) technology, such as MPEG-DASH, has been proposed and has become the standard for Internet video streaming. In ABR, the original video is divided into multiple chunks called segment, and each is encoded into various quality levels. The streaming client running on the user's device selects the most suitable quality version for each video segment to maximize the user's Quality of Experience.\parencite{VideoStreaming2025}.
+
+    This presents a generative AI approach for reducing re-buffering in adaptive video streaming over dynamic networks. The paper is useful for this thesis because it reflects the growing use of AI-based decision making for QoE optimisation in streaming systems.\parencite{adaptivestreaming}.
+
+    Adaptive bitrate streaming is designed for networks whose available capacity changes with time. Instead of providing one fixed version of a video, the content is encoded at several quality levels. Each version is divided into short segments of equal playback duration. Before requesting the next segment, the client selects one of the available representations using information such as estimated throughput, current buffer level and the quality selected previously.
+    
+    \subsection{GPU-Aware Energy Management}
+    
+    Understanding the impact of power controls on workload power and performance is an essential foundational step toward enabling power and energy efficient computing. \parencite{EnergyEfficiency} presents a DNN-based method for performance aware, energy efficient GPU frequency selection. The paper focuses on predicting workload behaviour under different GPU frequency settings so that the system can choose configurations that reduce energy consumption without causing excessive performance loss. This is relevant to the present study because it shows that GPU level control can play an important role in improving energy efficiency in compute intensive systems.
+
+    In this project, GPU awareness matters because one of the main research objectives is to study whether coordinated control can improve energy efficient scalability. That means evaluating not only whether the system serves more video streams, but whether it does so while saving the energy consumption while using the GPU.
+
+    \subsection{Agents and Agentic Systems}
+    An agent is a software entity that observes its environment, makes decisions, and performs actions in order to achieve a goal. An agent usually operates on the basis of available information, which may include its current state, external inputs, and feedback from previous actions. In distributed systems, an agent may also communicate with other agents when cooperation is needed.
+    In case of agentic systems, agents are used to make decisions either through a single central controller or through collaboration with other agents that are involved in the decision making process. 
+    Depending on the design, agents may have specialised roles, access to different tools, and responsibility for different parts of the system.
+    In the context of this thesis, the importance of agents does not lie in the behaviour and decision of a single agent, but also in coordination. Each agent may manage a local task, such as scheduling, transcoding, bitrate adaptation, or energy monitoring, while contributing to a system objective of reducing the energy consumption. This makes agentic design particularly relevant for distributed edge environments, where no single node has complete knowledge of the full system state at all times.
+   
+    \chapter{Literature Review}
+    
+    This chapter reviews the literature related to energy-aware edge video streaming and agentic control. It examines how previous studies address adaptive streaming, Quality of Experience, distributed resource management, GPU energy use, and multi-agent coordination. The review is organised around the research questions and compares the main approaches reported in earlier work. It also considers the limitations and trade-offs of these approaches in order to establish the research gap addressed by the proposed system.
+
+   \section{Research Problem and Design Trade-offs}
+   \subsection{Research Question 1:How is the Agentic control different than Non-Agentic in Edge Streaming?}
+   
+   In edge video streaming, the system must be able to handle several competing goals at a single instance, including video quality, rebuffering, bitrate stability, latency and energy use. This work on adaptive streaming shows that these quality factors must be optimized jointly, while GPU power studies show that higher processing performance can come with a significant energy cost. As a result, the choice between agentic and non-agentic control is not only a software design choice, but also a question of whether coordination can improve Quality of Experience (QoE) without causing excessive energy consumption.\parencite{QoEVideo}
+
+   Multi Agent systems differ from non agentic systems mainly in the way the decisions are made. Each edge node can share the selected state information which can help in coordinated actions with the aim of improving system wide outcomes rather than only local performance.In a non agentic system each edge node will act independently and take its decision on its local observation which might result in more energy consumption.However, as stated in \parencite{EdgeChallenges} this local-only behavior may lead to poor global decisions when workloads, network conditions, and resource usage vary across nodes. This is very much needed to be taken care of in edge computing, where computation is placed near users to reduce latency and bandwidth costs, but resource management becomes harder because control is distributed across constrained nodes.
+
+   Existing solution approaches are of four types: \parencite{QoEVideo} states The first is local heuristic control, where each node acts alone with low overhead but limited global optimization. The second is centralized scheduling, where a controller makes decisions for all nodes, improving global visibility but reducing scalability. The third is cooperative multi-agent control, where nodes coordinate while keeping local autonomy. The fourth is agent orchestration frameworks, such as CrewAI, LangGraph, and AutoGen, which help implement collaborative agents but do not by themselves prove that coordination is better for this problem. Multi-agent learning literature also shows that coordination introduces extra difficulty because multiple agents changing their behavior can make the environment unstable.
+
+   To compare the research between agentic and non-agentic systems, the comparison should be made under same workload and system settings.Suitable tools include DASH-style workloads, network traces, GPU monitoring tools, and simulation platforms such as Mininet, ns-3, or a custom simulator. The most relevant evaluation metrics are QoE, rebuffering time, bitrate stability, latency, GPU utilization, total energy consumption, and energy per stream. The value of this work is that it directly compares agentic and non-agentic architectures under a common setup, which is still not well explored in existing literature.
+
+   Research on adaptive video streaming shows that edge streaming systems must balance multiple goals at the same time, especially video quality, rebuffering, bitrate stability, and delay. \parencite{imitationlearningadaptivevideo} mentions adaptive streaming as a control problem and show that these factors need to be optimized jointly rather than separately. Multi-agent collaboration works jointly and hence it is the important research area for this thesis.
+   
+    \subsection{Research Question 2:Can a multi-agent design reduce energy consumption in edge video streaming systems?}
+    
+    This research question examines whether a multi agent design can make edge video streaming more energy efficient without harming user experience. In edge streaming, video processing tasks such as scheduling, adaptation, and transcoding are handled on distributed edge nodes with limited resources. Edge computing helps reduce latency and bandwidth usage, but it also makes resource management harder because compute and decision-making are spread across multiple nodes. At the same time, GPU based processing can improve video delivery performance, but it may also increase power consumption significantly. This makes energy efficiency a central problem in edge video streaming rather than only a hardware issue.
+    
+    A coordinated multi agent design may help address this problem by allowing different edge nodes or controllers to share selected information and make better system-wide decisions. For example, agents may coordinate workload placement, transcoding choices, or bitrate related actions so that processing is distributed more efficiently across the system. In contrast, a non agentic design relies on local only decisions, which are simpler and introduce less overhead, but may miss opportunities for load balancing or energy aware collaboration. The main challenge is therefore not only whether coordination is possible, but whether its benefits are greater than its extra communication and control cost.
+    
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{Figures/MultiAgent.png}
+    \caption{Multi-agent architecture for edge video streaming. Different agents are responsible for transcoding, scheduling, bitrate adaptation, and energy monitoring, and coordinate to optimize QoE and energy efficiency.}
+    \label{fig:MultiAgent.png}
+    \end{figure}
+    
+    The literature highlights several challenges in answering this question. First, each edge node has only partial knowledge of the overall system, so local decisions may not align with the best global outcome. Second, coordinated multi agent systems can become difficult to manage because the behavior of one agent affects the environment seen by other agents. Second, In a multi agent environment, all agents learn and interact with the environment concurrently. The state transitions and rewards are no longer stationary for an agent since the new state of the environment is dependent on the joint action of all agents instead of the agent's own behavior. Consequently, agents need to keep adapting to other agent's changing policies.\parencite{deepmultiagentreinforcementlearning}
+    Third , ABR uses control rules to make bitrate decisions based on estimated network, and playback buffer size , or formulated optimization problem. However,such methods introduce excessive parameters that need carefully fine tuning, which result in unstable performance across network conditions and QoE preferences.\parencite{imitationlearningadaptivevideo}.
+    Along with this  Performance optimization for multi-core processors has been a challenge for programmers. Furthermore, optimizing for power consumption is even more difficult. Unfortunately, as a result of the high number of processors, the power consumption of many-core processors such as
+    GPUs has increased significantly.\parencite{GPUPower}
+    Taken together, these works suggest that, in distributed edge video streaming, the main challenge is to balance energy use and QoE rather than to optimize performance alone.
+    
+    Existing solution can be grouped into three main categories: The first category is supported by literature on decentralized control and local observation policies, where each node or agent acts using only its own state. A recent MARL survey explicitly describes decentralized settings as ones where each agent perceives its own environment and acts autonomously.\parencite{MARL}
+    The second is centralized control, where all agents send their observations and policies to a central controller, and the central controller decides which action to take for each agent. This method mitigates the problem of partial observability when agents have incomplete information about the environment. However, using a centralized controller is computationally expensive in large environments and risky as it is a single point of failure.\parencite{deepmultiagentreinforcementlearning}
+    The third is coordinated multi-agent control, where multiple agents cooperate while still keeping some local autonomy. This approach offers a balance between decentralization and coordination, but it introduces more complexity in communication, synchronization, and control. 
+    The most suitable evaluation method is a controlled A/B comparison in which both the multiagent and non agentic systems are tested under the same workloads and network conditions. Experiments should also be repeated under increasing load levels to study scalability and stability. The key performance metrics for this section are total energy consumption, energy per stream, GPU utilization, QoE, rebuffering time, bitrate stability, and latency. These metrics are important because a multi-agent design should not be judged only by whether it saves energy, but also by whether it maintains acceptable streaming quality while doing so.
+    
+    \subsection{Research Question 3: What Challenges and Trade-Offs Arise When Using Multi-Agent Coordination for Energy-Efficient Edge Video Streaming?}
+    This research question focuses on the practical challenges of applying coordinated multi-agent control in edge video streaming systems. Moving computation closer to users can improve responsiveness and reduce backbone bandwidth usage, which is one of the main motivations behind edge computing \parencite{EdgeChallenges}.However, the same system architecture can make system management difficult because processing, scheduling is no longer handled in single location. But, the decisions are made across multiple edge nodes, which have limited resources and limited visibility of the whole system.
+    For video streaming applications, this makes the control problem more difficult. The system still needs to provide good Quality of Experience to the users, but it must do so under limitations in computation,energy and communication. Prior work on adaptive streaming shows that video delivery decisions must balance several QoE-related factors, including playback quality, rebuffering, startup delay, and bitrate stability, rather than optimising a single metric in isolation. In a distributed edge setting, this balance becomes harder to achieve because coordination itself consumes time and system resources.
+
+    For video streaming applications, this makes the control problem more difficult. The system still needs to provide an acceptable Quality of Experience for users, but it must do so under limits in computation, energy, and communication. Prior work on adaptive streaming shows that video delivery cannot be judged by video quality alone. Instead, it depends on several QoE related factors, including playback quality, rebuffering, startup delay, and bitrate variation \parencite{QoEVideo}. In an edge environment, these trade offs become even more challenging because coordination between distributed nodes also introduces additional overhead in communication and control \parencite{EdgeChallenges}.
+    Another challenge in using Multi Agent Coordination is the coordination overhead. Even though the communication between agents improve decisions that are being taken on system level, but message exchange, synchronization, and negotiation all add extra cost. This creates a key trade-off: more coordination may improve global optimization, but too much coordination can reduce scalability and increase delay. A related issue is credit assignment, where it becomes difficult to identify which agent's decision actually improved or worsened the final system outcome.These challenges mean that multi agent coordination is not automatically better than simpler non-agentic control.
+    Another important trade-off is between streaming quality and energy consumption. Adaptive streaming aims to improve user Quality of Experience by balancing video quality, rebuffering, and bitrate stability, but better quality decisions often require more processing. Yin et al. show that adaptive streaming is a control problem with competing objectives, while Hong and Kim show that higher GPU performance can come with significantly higher power use. Therefore, an energy-efficient multi-agent design must improve coordination without causing excessive compute or GPU energy cost.
+    For this reason, the key question is not only whether multi-agent coordination works, but whether its gains justify its added complexity. In this thesis, the main trade offs to evaluate are: local autonomy vs global coordination, QoE vs energy use, and better decisions vs higher coordination cost. This is where the planned work differs from much of the existing literature: it focuses on whether coordinated multi agent control is practically worthwhile for energy efficient edge video streaming, rather than assuming that coordination is always beneficial.
+
+
+    \chapter{Design and Development of the Simulation System}
+    
+    \section{Introduction}
+
+    This research compares agentic and non-agentic approaches using a simulation system developed in four phases. A simulation system was necessary because experiments performed on a real network are difficult to repeat under exactly the same conditions. The simulation was therefore designed to provide a controlled and repeatable testing environment. It allows the same video, bandwidth trace, client configuration and initial conditions to be used for both agentic and non-agentic experiments.This makes the comparison fair because the method that is used to select the control parameters is the only main difference between the two experimental approached.
+   
+    The simulation also records detailed information about segment requests, bitrate decisions, network delays, buffer consumption, playback stalls, cache activity, prefetching and modelled energy costs. Developing the simulation was therefore important not only for repeating the experiments, but also for understanding why a particular approach produced a certain result.
+
+    The simulation represents the main activities that take place during a video streaming session. A client connects to a server, receives information about the available video, requests one segment at a time and stores received segments in its playback buffer. The available bandwidth changes during the session according to the bandwidth trace. As a result, segment downloads can be fast, slow or temporarily stopped. While a segment is being downloaded, the client continues consuming the video already stored in its buffer. If the buffer becomes empty, the simulation records a playback stall.
+
+    The system was developed in four phases. The first phase created the event-driven client server streaming architecture .The second phase added adaptive bitrate selection,edge caching and prefetching. The third phase introduced an energy-aware quality-selection method and a simple compute model. The fourth phase added shared memory, context-specific recommendations and deterministic checks for the agentic output. Building the system in phases made it possible to test the basic streaming process before adding more complex decision functions.
+
+    This chapter explains the design and development of the complete system and shows how its components work together. It covers the architecture, event flow, quality-selection method, cache and prefetch behaviour, Weight Advisor, recorded outputs and development checks. The datasets, experimental conditions and evaluation procedure are presented in Chapter~5.
+
+    \section{Reason for Developing the Simulation}
+
+    The research required a system in which video quality, network delay, buffer behaviour, cache use and energy-related decisions could be observed together. Existing video players normally hide part of this internal process. They may report that a stall occurred, but they do not always make it clear which segment caused it, what bandwidth estimate was used, why a quality was selected, or whether a prefetched segment was later used. The developed simulation records these actions separately.
+    
+    Another reason for developing the simulation was the need to test agentic and non-agentic configurations fairly. In a baseline experiment, the controller uses fixed parameters. In an agentic experiment, the Weight Advisor can recommend different parameters. Both experiments still use the same event engine, client model, bandwidth trace and video segments. Therefore, any difference can be related more clearly to the parameter-selection method.
+
+    The simulation also provides a safe way to test difficult network conditions. For example, a trace can contain several seconds with zero bandwidth. In this case, the simulator does not transfer any data until the bandwidth becomes positive again. This can create a long download, empty the playback buffer and produce a real simulated stall. Such conditions can be repeated withoutwaiting for the same outage to happen on a real network.
+
+    \section{Design Problem}
+    
+    Adaptive streaming has to make a new quality decision for every segment. A higher quality representation can improve visual experience, but it also produces a larger segment and normally requires more delivery time or processing work. If the network becomes slower, the larger segment may arrive after the playback buffer has been consumed. The viewer then experiences a stall. On the other hand, always using the lowest quality representation would reduce risk but would waste available bandwidth and provide unnecessarily poor quality.
+
+    Frequent quality changes create another problem. The viewer experiences an unstable stream, and changing representation can require transcoding work at the edge. Prefetching can also create unnecessary work. A prefetched segment is useful only when the real client later requests the same segment at the same quality. If the requested quality changes, or the segment is never requested, the earlier work remains unused.
+    
+    The proposed design examines video quality, playback stalls, quality switching, the modelled transition penalty and cache or prefetch activity together. This is necessary because improving one measure does not always improve the complete streaming experience. For example, keeping the video at the lowest quality may remove quality changes and reduce the transition penalty, but it does not necessarily provide better Quality of Experience.
+
+     
+    \section{Design Objectives}
+    
+    The system was developed according to the following objectives:
+    \begin{enumerate}
+        \item Provide a repeatable streaming environment in which identical input conditions can be used for different controller settings.
+        \item Model segment requests, network transfer,playback-buffer consumption and stalls through one simulation clock.
+        \item Support several clients without sharing their bandwidth history,cache contents or quality state incorrectly.
+        \item Reduce unnecessary modelled transcoding energy while keeping playback quality and continuity within acceptable limits.
+        \item Distinguish cache hits, remote retrievals, useful prefetches and unused prefetches.
+        \item Keep the real-time segment decision deterministic and place the agentic process at a slower supervisory timescale.
+        \item Store enough evidence to explain why a recommendation was made and hat happened after it was applied.
+        \item Reject recommendations that are not supported by tested data.
+    \end{enumerate}
+    These objectives guided the design of the system. Each real client was assigned its own VirtualClient so that information from one client would not affect another. A time-ordered event queue was used to make simulation runs repeatable. Shared memory, clear run labels and fixed validation rules were also added so that the recommendations made by the agent could be recorded, checked and explained. 
+
+    \section{Deveopment Phases}
+
+    The proposed system was developed in four stages, with each stage addressing a different part of the research problem. The first phase established a working event-driven client-server streaming process. The second introduced the edge-assisted features needed to study caching and prefetching. The third added the controller used to balance quality, stall risk, switching and the modelled energy cost.The final phase introduced the Weight Advisor and the checks applied to its recommendations. Each phase builds on the functions tested in the earlier phases rather than creating a separate simulation.
+
+    Table~\ref{tab:four-phase-overview} shows the design question addressed by each phase and the capability that it contributed.
+
+    \begin{table}[htbp]
+        \centering
+        \caption{Overview of the four development phases.}
+        \label{tab:four-phase-overview}
+        \begin{tabularx}{\textwidth}{p{1.5cm}p{3.5cm}X}
+        \toprule
+        \textbf{Phase} & \textbf{Main focus} & \textbf{Main outcome} \\
+        \midrule
+        Phase 1 & Basic streaming simulation &
+        A working streaming process that requests video segments and models client playback. \\
+
+        Phase 2 & Network and client modelling &
+        Separate bandwidth traces, buffers and adaptation information for each client. \\
+
+        Phase 3 & Energy-aware adaptation and edge support &
+        Quality selection that considers energy-related switching costs, cache behaviour and prefetching. \\
+
+        Phase 4 & Agentic recommendation mechanism &
+        A mechanism that examines previous experimental results and recommends controller parameters for later runs. \\
+        \bottomrule
+        \end{tabularx}
+    \end{table}
+
+    At the design level, the four phases represent the main layers of the proposed solution: an event-driven client-server streaming foundation, edge-assisted adaptation,energy-aware control and agentic supervision and recommendation.
+
+    
+\section{Complete System Architecture}
+
+    Figure~\ref{fig:complete-architecture} presents the overall design of the proposed system. The key explains the different types of information flow shown in the diagram. Quality Control and Traffic Optimisation are highlighted because they are the two main edge-server functions considered in this research.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=\textwidth]{Figures/complete_architecture.png}
+        \caption{Complete architecture of the energy-aware agentic streaming system.}
+        \label{fig:complete-architecture}
+    \end{figure}
+
+    This simulation is used in both experimental modes i.e. agentic and non agentic mode. In the non-agentic mode, fixed parameters are supplied to the quality control and traffic optimsation function. In the agentic mode, the Weight Advisor examines stored results and recommends context-specific parameters. The recommendations are furthur checked by the the validation guardrails before they are made available to Quality Control and Traffic optimisation.
+
+    The system operates at two different stages. During a streaming run, the Client, VirtualClient and edge-server components handle segment requests, quality selection and content delivery. These decisions must be made quickly because they directly affect video playback. After the run has finished, the results are stored and reviewed by the Weight Advisor. The advisor may then recommend new settings for a later experiment. It is kept outside the live streaming process so that waiting for a language-model response does not delay segment delivery or affect the repeatability of the simulation.
+
+    \subsection{Client}
+
+    The Client represents the viewer's playback process. It creates connection,MPD and segment requests. It also stores the playback position, buffered segments, buffer level, playback-start state and stall history. A received segment increases the buffer. Elapsed simulation time consumes it after playback has started.
+
+    The client requests for segments one by one until the video ends. Once one segment has been handled, it schedules the next request. It does not request another segment immediately when the buffer has no free space. Instead, it
+    calculates when enough content will have been consumed and schedules the next request at that time.
+
+    \subsection{VirtualClient}
+    
+    The VirtualClient is created at the edge for each client. It keeps the information needed to make streaming decisions, including recent throughput measurements, previous quality selections, controller settings, network conditions and prefetched segments. This information is used when selecting the quality for current and future segment requests.
+
+    The VirtualClient is kept separate from the actual Client because they have different responsibilities. The Client manages video playback and its buffer, while the VirtualClient supports quality, cache and energy-related decisions at the edge. Using a separate VirtualClient for every client also ensures that one client's streaming history does not affect the decisions made by another.
+
+    % \subsection{EdgeServer and RemoteServer}
+
+    % The EdgeServer is the main coordinator. It receives the client's request, obtains a quality decision, checks the client-specific cache and either delivers a hit or starts a remote retrieval. It also handles prefetch requests and stores completed segments.
+    % The RemoteServer contains the full set of video segments and representations. When it receives a request, it uses the NetworkModel assigned to the client to determine the arrival time. This approach allows clients in the same run to use different bandwidth traces.
+
+    \subsection{Edge Server}
+
+    The Edge Server coordinates the processing of each segment request. When a request arrives, it finds the VirtualClient belonging to the requesting client. Traffic Optimisation first selects the required video representation. Quality Control then checks whether that representation is available in the client-specific cache. If it is not available, the Edge Server forwards the request to the Remote Server.
+
+    \paragraph{Traffic Optimisation.}
+
+    Traffic Optimisation is responsible for selecting the video representation. It reads the recent throughput history, previous quality selections, current buffer level and active controller parameters stored by the corresponding VirtualClient. It then compares the available representations using the marginal-utility calculation. The decision considers quality benefit, switching cost, predicted stalling and the modelled transition penalty. The selected bitrate is returned to the Edge Server for cache lookup and delivery.
+
+    \paragraph{Quality Control.}
+
+    Quality Control manages caching and prefetching after Traffic Optimisation has selected a representation. It checks whether the requested video, segment number and representation are available in the client-specific cache. A cache hit can be delivered immediately, while a cache miss is retrieved from the Remote Server. Quality Control also creates prefetch requests and records cache hits, cache misses, prefetch requests and cache-full events.
+
+    \subsection{Remote Server }
+
+    The Remote Server contains the complete set of video segments and qualities. It supplies the MPD at the start of a session and provides a requested segment when the same is not available at the edge.The simulation uses the bandwidth trace assigned to the requesting client to determine the delivery delay. The future values in the trace are not provided to Traffic Optimisation when it selects the video representation.
+
+    \subsection{Event Queue and Simulation Clock}
+
+    The Event Queue controls the order in which simulation activities are processed. Events are arranged by their simulation timestamps, and the earliest event is handled first. An insertion counter determines the order when two events have the same timestamp. As the simulation clock moves forward, each active Client consumes the corresponding amount of buffered video. 
+
+    The queue includes events for connection requests, MPD delivery, segment requests, remote deliveries, playback deadlines and prefetch work. Using one event mechanism for all components keeps their timing consistent and makes the order of important actions available for later inspection.
+
+    \subsection{Stored experimental results and Weight Advisor}
+
+    Completed sessions are stored at both segment and session level. The stored records describe the observation, action and outcome. For a segment, this includes buffer state, throughput, context, selected quality, active weights,deadline result, energy penalty and QoE contribution. Session records contain aggregated traffic and cache behaviour.
+
+    The Weight Advisor reads these records through dedicated tools. Its response is structured as JSON with separate objects for poor, moderate and good contexts. Accepted recommendations are applied only to a later run. This provides a traceable path from past evidence to the settings used in a later agentic run.
+
+    \section{Development of the Core System Logic}
+    \label{sec:core-system-development}
+
+    The architecture shows the main parts of the system and how they are connected. The following sections explain the important logic developed within those parts. This includes the order in which events are processed, how the Client requests and plays segments, how Traffic Optimisation selects a representation, how Quality Control handles caching and prefetching, and how the Weight Advisor uses earlier results to recommend parameters for a later run. The discussion focuses on the logic that supports the research objectives rather than describing every class, variable or line of code.
+
+    \subsection{Traffic Optimisation Development}
+    \label{sec:traffic-optimisation-development}
+
+    Traffic Optimisation selects the representation for each segment. This logic is implemented in the \texttt{decide\_quality()} method of the \texttt{VirtualClient}. The decision is based on the client's recent throughput, current buffer level and previous quality. These inputs are considered together because choosing a higher representation can improve video quality, but it can also increase download time, stall risk and the size of a quality change. This reflects the general approach used in earlier ABR research, where quality, rebuffering and stability are treated as related parts of the same decision~\parencite{DynamicVideoStreaming,adaptivestreaming}.
+
+    \subsubsection{Throughput and Buffer Estimate}
+
+    The controller does not know the future bandwidth. It estimates the available throughput from up to five recent segment deliveries. If $m$ measurements are available, their average is calculated as
+
+    \begin{equation}
+    \overline{b}_t=\frac{1}{m}\sum_{j=1}^{m}b_{t-j}, \qquad 1\leq m\leq5,
+    \label{eq:throughput-average-ch4}
+    \end{equation}
+
+    where $b_{t-j}$ is the throughput measured from an earlier completed delivery. At the start of a session, fewer than five measurements may be available, so the calculation uses only the measurements that exist.
+
+    The average is then adjusted according to the current playback-buffer level:
+
+    \begin{equation}
+    \widehat{b}_t=s(B_t)\overline{b}_t,
+    \qquad
+    s(B_t)=
+    \begin{cases}
+    s_{\mathrm{low}}, & B_t<4,\\
+    s_{\mathrm{medium}}, & 4\leq B_t<12,\\
+    s_{\mathrm{high}}, & B_t\geq12.
+    \end{cases}
+    \label{eq:buffer-scaled-throughput-ch4}
+    \end{equation}
+
+    The default scale factors are $s_{\mathrm{low}}=0.6$, $s_{\mathrm{medium}}=0.9$ and $s_{\mathrm{high}}=1.15$. When the buffer contains less than four seconds of video, the throughput estimate is reduced and the controller makes a more cautious choice. Between four and twelve seconds, a moderate adjustment is used. When at least twelve seconds are buffered, the controller can consider a higher representation. These buffer ranges and scale factors were selected for this simulator rather than copied directly from another ABR method.
+
+    The first segment is requested at the lowest representation because no earlier throughput measurement is available. For every later segment, the controller first checks whether the current representation is likely to arrive before the buffer becomes empty. If it is not, the controller moves to the highest lower representation that appears safe. This is recorded as a forced downgrade. The marginal-utility calculation is used only when the current representation is still considered deliverable.
+
+    \subsubsection{Candidate Representation Score}
+
+    When the current representation remains suitable, the controller scores the other available representations. Let $r_k$ represent a candidate bitrate, $r_{k-1}$ the previously selected bitrate, and $r_{\min}$ and $r_{\max}$ the lowest and highest bitrates in the representation ladder. Keeping $r_{k-1}$ is treated as the no-change option, so it is used as the fallback rather than being scored as a new candidate.
+
+    The quality-gain term measures the benefit of moving from the previous bitrate to the candidate bitrate:
+
+    \begin{equation}
+    G_k=
+    \log\left(\frac{r_k}{r_{\min}}\right)
+    -
+    \log\left(\frac{r_{k-1}}{r_{\min}}\right).
+    \label{eq:quality-gain-term-ch4}
+    \end{equation}
+
+    The logarithmic function gives a larger relative benefit to improvements made at lower bitrates, while the additional benefit becomes smaller as the bitrate increases. Logarithmic bitrate utility has also been used in earlier adaptive-streaming studies~\parencite{adaptivestreaming,DynamicVideoStreaming}.
+
+    The switching cost measures the size of the change between the candidate and previous bitrates:
+
+    \begin{equation}
+    C_s(r_k,r_{k-1})=
+    \frac{|r_k-r_{k-1}|}{r_{\max}-r_{\min}}.
+    \label{eq:quality-switch-terms-ch4}
+    \end{equation}
+
+    Dividing by the complete bitrate range keeps the value on a common scale. This normalisation is a design choice made for the controller developed in this project.
+
+    The controller also estimates the time required to download the candidate segment. Let $d$ be the segment duration and $\widehat{b}$ the adjusted throughput estimate. The estimated download time is
+
+    \begin{equation}
+    \widehat{t}_k=\frac{d r_k}{\widehat{b}}.
+    \label{eq:estimated-download-time-ch4}
+    \end{equation}
+
+    The predicted stall penalty compares this download time with the current buffer level $B$:
+
+    \begin{equation}
+    P_k=
+    \max\left(0,\frac{d r_k}{\widehat{b}}-B\right).
+    \label{eq:stall-penalty-design-development}
+    \end{equation}
+
+    If the estimated download time is shorter than the available buffer, the penalty is zero. If it is longer, the difference represents the amount of predicted rebuffering.
+
+    The final penalty represents the relative cost of changing between quality tiers. Let $i(r)$ give the position of bitrate $r$ in the ordered representation ladder. The number of tiers crossed is
+
+    \begin{equation}
+    n_k=|i(r_k)-i(r_{k-1})|.
+    \label{eq:tier-distance-ch4}
+    \end{equation}
+
+    The transition penalty is calculated as
+
+    \begin{equation}
+    E_k=
+    \begin{cases}
+    0, & r_k=r_{k-1},\\
+    0.5n_k, & r_k>r_{k-1},\\
+    0.25n_k, & r_k<r_{k-1}.
+    \end{cases}
+    \label{eq:transition-penalty-ch4}
+    \end{equation}
+
+    An upward change receives a larger penalty than a downward change, and crossing more tiers produces a larger value. This equation was developed for this project.
+
+    \subsubsection{Final Selection Rule}
+
+    The controller combines the quality gain with the three penalties to calculate the marginal utility of each candidate:
+
+    \begin{equation}
+    \Delta U_k=G_k-w_sC_s-w_pP_k-w_eE_k,
+    \label{eq:marginal-utility-design-development}
+    \end{equation}
+
+    where $w_s$, $w_p$ and $w_e$ are the switching-cost, stall and transition-penalty weights. A larger weight gives the corresponding penalty more influence over the decision. The default value of each weight is $1.0$, although the Weight Advisor can recommend different values for a later agentic run.
+
+    After all candidates have been scored, the controller selects the representation with the highest marginal utility only when its score is greater than the threshold $\tau$:
+
+    \begin{equation}
+    r_{\mathrm{selected}}=
+    \begin{cases}
+    \displaystyle\operatorname*{arg\,max}_{r_k:\,\Delta U_k>\tau}\Delta U_k,
+    & \text{if at least one candidate satisfies }\Delta U_k>\tau,\\[5pt]
+    r_{k-1},
+    & \text{otherwise.}
+    \end{cases}
+    \label{eq:selection-rule-ch4}
+    \end{equation}
+
+    If no candidate passes the threshold, the controller keeps the previous representation. This avoids changing quality when the expected improvement is too small to justify the possible switching, stall and transition costs.
+
+    \section{Quality Control Development}
+
+    After Traffic Optimisation selects a representation, Quality Control checks the cache belonging to the requesting \texttt{VirtualClient}. Each cache entry is identified by its video, segment number and representation. This ensures that a segment stored at one quality is not returned when another quality has been requested. A cache hit is delivered immediately and removed after use, which releases space for another segment. If the segment is not cached, it is requested from the Remote Server.
+
+    When cache space is available, the system can request upcoming segments before the Client asks for them. These prefetched segments are stored only for that Client. Normal and prefetched requests use the same quality-selection method, and request identifiers prevent the same work from being started twice. The simulator records cache hits, cache misses, prefetch requests and occasions when prefetching stops because the cache is full. It does not fully record whether every prefetched segment was eventually used, so prefetch waste is not reported as a separate result.
+
+    \section{Agentic Recommendation Loop}
+
+    The Weight Advisor was implemented with CrewAI and the Qwen2.5-Coder-7B-Instruct model, which was run locally through LM Studio. Its temperature was fixed at 0.8 to limit unnecessary variation when producing numerical recommendations. The model was not fine-tuned for adaptive-streaming control. It therefore depends on the instructions in its prompt, the information returned by its tools and the evidence stored from earlier experiments. This limitation is considered when the persona results are discussed later.
+
+    The advisor reads four types of evidence: Traffic Optimisation summaries, Quality Control summaries, segment decisions grouped by network context and the earlier recommendation log. It can then propose a different parameter set for poor, moderate and good network conditions.
+
+    The energy-focused, QoE-focused and balanced personas use the same language model, tools, evidence and task format. Only the goal given to the advisor changes. These personas are therefore different prompt conditions, not different streaming algorithms. Traffic Optimisation uses the same calculation in every condition, although the numerical parameter values recommended by the advisor may differ.
+
+    The response is checked in two stages. First, the program checks that it is valid JSON and includes at least one recognised network context. A second rule-based check examines whether enough comparative evidence is available and whether the proposed values fall within ranges that have already been tested. The result of this guardrail check is saved for analysis. However, it does not block a recommendation that can be parsed in the experiments reported in this thesis. The agentic experiments are therefore exploratory and should not be described as a fully guarded deployment.
+
+    \section{Recorded Outputs}
+
+    The simulator stores information for individual segments and for complete client sessions. A segment record includes the session id, client, video, segment number, network context, selected representation, active controller values, buffer state and whether a forced downgrade occurred. A session summary includes average quality, QoE, stalls, rebuffering time, quality switches, transition penalty and cache or prefetch counts.
+
+    The session ID identifies the complete three-client simulation, while the session ID and client ID together identify one client session. The trace ID is stored separately. Recommendations, guardrail verdicts and applied values are also kept as separate fields. This prevents a generated value from being mistaken for a value that was actually used.
+
+    \subsection{Quality of Experience calculation}
+
+    Once a session has finished, the simulator calculates a QoE contribution for each delivered segment, with the help of the recorded sequence of quality decisions. Let $R_k$ be the bitrate selected for segment $k$, $R_{k-1}$ the previous bitrate and $T_k$ the rebuffering time attributed to the current segment. The implemented calculation is
+
+    \begin{equation}
+    \mathrm{QoE}_k=\lambda R_k-\lambda|R_k-R_{k-1}|-\mu T_k,
+    \label{eq:qoe-design-development}
+    \end{equation}
+
+    with $\lambda=1$ and $\mu=3000$. The first term rewards delivered bitrate, the second penalises sudden quality variation and the third gives a much larger penalty to interrupted playback. This calculation, including both weights, is taken directly from Equation 5 of Yin et al.'s control-theoretic MPC paper~\parencite{Yin2015}.
+
+    Session QoE is the sum of the segment contributions:
+
+    \begin{equation}
+    \mathrm{QoE}_{\mathrm{session}}=\sum_{k=1}^{N}\mathrm{QoE}_k.
+    \label{eq:session-qoe-ch4}
+    \end{equation}
+
+    The modelled transition penalty is exported separately and is not subtracted again from Equation~\ref{eq:qoe-design-development}. Keeping the two values separate makes it possible to examine the quality--transition trade-off without counting the same penalty twice.
+
+
+    \section{Development Checks and Boundaries}
+
+    The main components were tested separately before complete streaming runs were carried out. The Event Queue was checked to confirm that events were processed in timestamp order and that equal timestamps were handled consistently. Client checks covered the buffer limit, playback start, buffer consumption and stall recording. Delivery checks covered changing bandwidth and periods with no available throughput. Cache checks covered hits, misses, removal after use and behaviour when the cache was full. Quality-selection checks covered the initial lowest-quality choice, forced downgrades and the marginal-utility threshold.
+
+    End-to-end checks confirmed that three clients could complete a session without sharing state and that 75 four-second segments produced five minutes of playback per client. Repeating the same configuration was used as a reproducibility check. Agentic checks confirmed that baseline runs did not load saved recommendations and that recommendation, verdict and applied-value records could be linked to the correct run and client.
+
+    The implementation also has several boundaries that must be made clear. It is a trace-based simulation rather than a production streaming service. The transition penalty has not been calibrated against energy measurements from real hardware. The guardrail is recorded but not enforced in the final evaluation, and the Weight Advisor was not fine-tuned for controller optimisation. Chapter~7 takes these points into account when interpreting the results.
+    \section{Chapter Summary}
+
+    This chapter explained how the proposed streaming system was designed and developed. The simulator processes events in time order, keeps each client's state separate, selects quality using throughput and buffer information, and supports client-specific caching and prefetching. The offline Weight Advisor can recommend new controller parameters for later runs, but it does not replace the programmed segment-selection or delivery process. The next chapter explains how this system was used in the evaluation.
+
+    \chapter{Experimental Methodology}
+    \label{chap:experimental-methodology}
+
+    \section{Introduction}
+
+    This chapter explains how the Weight Advisor was evaluated and describes the experimental method used in this study. The evaluation compares fixed controller parameters with parameters recommended by the advisor. It also examines whether energy-focused, QoE-focused and balanced objectives produce different recommendations and streaming outcomes.
+
+    Several pilot experiments were carried out before the final evaluation. These tests identified problems with recommendation logging, evidence storage, model instructions and the handling of controller parameters. The problems were corrected before the final experiment. The pilot work is included only to explain how the method was improved and is not combined with the final results.
+
+    The chapter describes the simulation setup, video and network datasets, Weight Advisor, recommendation validation, experimental conditions, run structure and evaluation measures. It also explains the main limitations of the comparison. The results produced using this method are presented in Chapter~7.
+    
+    \section{Evaluation Objectives}
+    
+    TThe first objective is to examine whether the parameters recommended by the Weight Advisor change the behaviour of the streaming system when compared with the fixed-parameter baseline.
+    
+    The pilot study used the same client, video and bandwidth trace in both conditions. The baseline results were stored in the experimental log and provided to the Weight Advisor as evidence. The advisor then used this evidence to recommend new parameter values for the agentic run. Since the baseline and agentic runs used the same streaming inputs, any difference between them could be examined in relation to the recommended parameters.
+    
+    However, the pilot study had two important limitations. First, some of the recommended  values by weight adivisor agent were extreme or outside the expected range. Second, the advisor had only been exposed to a small number of network traces. Its recommendations were therefore based on limited evidence and could not be expected to generalise to a wider range of network conditions.
+
+    The second objective is to examine whether the goal given to the Weight Advisor affects its recommendations and the resulting streaming performance. Three prompt conditions are evaluated: energy-focused, QoE-focused and balanced. The evidence, tools, language model, sampling settings and recommendation-recording procedure remain unchanged across these conditions. Only the advisor's goal is changed. This makes it possible to examine whether different goals produce different parameter recommendations and whether these differences are reflected in the measured outcomes.
+
+    The third objective is to determine whether the recommended parameters improve the client's Quality of Experience. This is evaluated using average selected quality tier, stall count, total rebuffering time, quality-switch count and the overall QoE score. These measures are considered together because an improvement in one measure may be accompanied by poorer performance in another. For example, remaining at the lowest quality may reduce switching but does not necessarily provide a better viewing experience.
+
+    The final objective is to examine how the recommendations behave under poor, moderate and good network conditions. Improvements, unchanged outcomes and reductions in performance are all retained so that the Weight Advisor is not evaluated only through favourable cases. Cases in which the advisor declines to recommend a change because the available evidence is insufficient are also recorded.
+
+    The deterministic guardrail calculates and stores a verdict for every recommendation. However, in the experiments reported in this thesis, this verdict is used only for analysis and does not prevent a recommendation from being applied. The evaluated condition is therefore described as an exploratory unguarded agentic condition rather than a guarded deployment. The stored verdicts are used to examine how many recommendations would have been accepted or rejected if guardrail enforcement had been enabled.
+
+    \section{Simulation Setup Used for the Evaluation}
+    \label{sec:sim-setup}
+
+    All the experiments conducted for the pilot runs and final runs use the event-driven simulator described in Chapter~5. Each run contains three clients operating at the same time. Every physical client is paired with a separate \texttt{VirtualClient}, which stores the network, quality-selection and playback information required for that client. Keeping these records separate prevents the history of one client from affecting another client's decisions.
+
+    The three clients stream different videos, identified as \texttt{video\_1\_v2}, \texttt{video\_2\_v2} and \texttt{video\_3\_v2}. Each video contains 75 segments, and every segment represents four seconds of playback. A complete session therefore represents five minutes of video.
+
+    The final evaluation uses the six quality levels shown in Table~\ref{tab:dataset-quality-levels}. Earlier pilot experiments used a three-level representation ladder. The six-level ladder was introduced to give the controller more intermediate choices and allow the video quality to change in smaller steps. Unless stated otherwise, all experiments in the final evaluation use this six-level ladder.
+
+    \begin{table}[H]
+    \centering
+    \caption{Quality levels used in the final evaluation.}
+    \label{tab:dataset-quality-levels}
+    \begin{tabular}{cc}
+    \toprule
+    Quality tier & Bitrate (kbps) \\
+    \midrule
+    1 & 350 \\
+    2 & 700 \\
+    3 & 1,400 \\
+    4 & 2,800 \\
+    5 & 5,600 \\
+    6 & 10,500 \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+
+    Each client is assigned a separate bandwidth trace stored in bandwidth\_file which has two columns i.e \texttt{time\_sec,bandwidth\_kbps}. These bandwisth trace files uses previously recorded network variation. They do not represent a live network measurement collected during the simulation. Section~\ref{sec:evaluation-datasets} describes the source, preprocessing and assignment of the traces used in the final experiment. Pilot experiments that used different traces are identified separately.
+
+    Two functions of the VirtualClient are relevant to the evaluation: Traffic Optimisation and Quality Control. Traffic Optimisation selects the representation requested for the next segment. It uses the client's estimated throughput, playback-buffer level, previous quality and the marginal-utility calculation. Quality Control then checks whether the selected segment is available in the client-specific cache and manages remote retrieval and prefetching.
+
+    For each candidate representation, the decide quality function considers the benefit of changing quality and subtracts penalties for the size of the quality change, predicted stalling and the modelled quality transition. The candidate is selected only when its marginal benefit is greater than the decision threshold.
+
+    The Weight Advisor can recommend seven controller parameters. In the non-agentic baseline, these parameters remain at the fixed values shown in Table~\ref{tab:baseline-controller-parameters}.
+    \begin{table}[H]
+    \centering
+    \caption{Default controller parameters used in the non-agentic baseline.}
+    \label{tab:baseline-controller-parameters}
+    \small
+    \begin{tabular}{p{4.3cm}p{2.2cm}p{6.8cm}}
+    \toprule
+    \textbf{Parameter} & \textbf{Default value} & \textbf{Purpose} \\
+    \midrule
+    Switching-cost weight & 1.0 & Penalises quality changes. \\
+    Stall weight & 1.0 & Penalises predicted stalling. \\
+    Transition-penalty weight & 1.0 & Penalises quality transitions. \\
+    Marginal-utility threshold & 0.1 & Sets the minimum benefit required. \\
+    Low-buffer scale factor & 0.6 & Makes selection cautious at low buffer. \\
+    Medium-buffer scale factor & 0.9 & Adjusts selection at medium buffer. \\
+    High-buffer scale factor & 1.15 & Allows higher quality at high buffer. \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+
+    Before an agentic run, the Weight Advisor examines stored evidence and produces a new recommendation. The recommendation used for that run and the values actually applied are recorded separately. If the advisor decides that there is not enough evidence to recommend a change for a particular context, this decision is stored in the agent-selection log. The log also records which contextual recommendations were successfully applied. If the complete response is invalid and cannot be parsed, no new recommendation is recorded for that client, and the simulation continues using its existing parameters.
+
+    \section{Video and Network Datasets}
+    \label{sec:evaluation-datasets}
+
+    This evaluation uses two types of data: video-segment data and network bandwidth traces. The video-segment data describes the videos, segment duration, available quality levels and segment sizes for each quality level used by the simulator. The bandwidth traces show how the network speed changes during each streaming session. Together, these datasets provide consistent video inputs and realistic network conditions for evaluating the baseline and agentic approaches. The following subsections explain how each dataset was obtained, prepared and used in the experiments.
+
+    \subsection{Video-segment data}
+
+    The video-segment files were created for this project using the script generate\_video\_segments\_v2.py. Each of the three clients streams a different video, and every video has its own segment file. The file records the segment number, playback duration and segment size for each of the six quality levels.
+    
+    The segment sizes at the lowest quality level were generated using an AR(1) correlated random process. The sizes for the other five quality levels were calculated by scaling the same sequence. As a result, the segment sizes across all quality levels follow a similar pattern, as they would for different representations of the same video.
+
+    A fixed random seed was used for each video. This means that running the script again will produce the same segment data. The script is stored with the experiment files to make the dataset reproducible. 
+
+    \subsection{Bandwidth traces}
+    The network input is taken from the public dataset introduced by Raca et al~ \parencite{bandwidthTraces}. The original measurements were collected on a production network operated by a major Irish mobile provider. The dataset contains static and driving measurements and includes application-layer downlink throughput, radio measurements and contextual information. The driving file-download traces were selected because they contain time-varying throughput recorded while the device was moving. The original dataset reports \texttt{DL\_bitrate} in kbps at approximately one-second interval.
+
+    Ten source recordings are used. Each recording is converted to the two-column format required by the simulator:
+    \begin{center}
+    \texttt{time\_sec, bandwidth\_kbps}.
+    \end{center}
+
+    The selected files were converted into the format required by the simulator. The first observation becomes time zero, and missing or non-numeric throughput values are removed. Thirty client traces were prepared from ten source recordings, giving ten three-client scenarios. Sections of each recording were reordered to include a mixture of network conditions within a session. No artificial throughput values were added. The preprocessing procedure and the final trace files were kept with the experiment outputs.
+
+    \section{The Weight Advisor}
+    \label{sec:weight-advisor-design}
+
+    The Weight Advisor is an offline agent developed using CrewAI. It uses the \texttt {qwen2.5-coder-7b-instruct} language model, which is run locally through LM Studio. The model was used with a temperature of \texttt{[0.8]} and the remaining generation settings were kept unchanged throughout the final experiments. Running the model locally avoided the need for an external API and allowed the same model configuration to be used throughout the evaluation.
+
+    The Weight Advisor is not involved in individual segment decisions. The streaming simulator completes a run and stores the parameters, decisions and measured outcomes. Before a later agentic run begins, the advisor examines this stored evidence and recommends new controller parameters. The recommendation is therefore made after the session completion rather and not when each segment is being requested. This prevents language-model response time from delaying the streaming simulation.
+
+    Before producing a recommendation, the advisor reads four sources of evidence:
+
+    \begin{itemize}
+        \item recent Traffic Optimisation session summaries, including cache and prefetch activity;
+        \item recent Quality Control session summaries, including selected quality, stalls, rebuffering and quality changes;
+        \item segment-level decisions grouped by network context and the parameter values used; and
+        \item the previous recommendation log, including earlier recommendations, guardrail verdicts and measured outcomes where available.
+    \end{itemize}
+
+    The network observations are divided into poor, moderate and good contexts. This allows the advisor to recommend different settings for different network conditions instead of using one set of values in every situation. However, the recommended policy is not tied permanently to a particular client. Clients experiencing the same network context use the same policy.
+
+    For each context, the advisor can recommend seven controller parameters: the switching-cost weight, stall weight, transition-penalty weight, marginal-utility threshold, and the low-, medium- and high-buffer scale factors. These parameters affect how cautiously the controller changes quality, responds to possible stalls and selects a representation at different buffer levels.
+
+    The advisor's response is stored before the recommended values are applied. The system records the original response, the parsed parameter values, the guardrail verdict and the values actually used by the simulator. Keeping these records separate makes it possible to identify recommendations that were declined, could not be parsed or were different from the values eventually applied.
+
+    The client ID and session ID are saved with every result. They help identify which client and experiment produced the result. However, the advisor does not create a permanent policy for an individual client. Its recommendations are based on previous results and the current network condition.
+
+    \subsection{Advisor Personas}
+    \label{sec:advisor-personas}
+
+    During the evaluationT and experimentation,three goal statements are evaluated for the weight advisor. The goal was only changed and the model, evidence tools, prompt structure and validation procedure were the same. Three personas are used in the evaluation: energy-focused, QoE-focused and balanced. This allows the effect of the 
+    advisor's goal to be examined without changing the rest of the system.
+
+    \begin{itemize}
+        \item \textbf{Energy-focused:} gives greater importance to reducing the modelled cost of quality transitions while still trying to maintain stable playback.
+        \item \textbf{QoE-focused:} gives greater importance to maintaining suitable video quality, reducing stalls and avoiding unnecessary quality changes. Reducing the modelled transition cost is treated as a secondary objective.
+        \item \textbf{Balanced:} considers video quality, playback stability and the modelled transition cost together. It aims to find a reasonable balance when improving one measure may negatively affect another.
+    \end{itemize}
+
+    The three personas were introduced to examine whether changing only the advisor's objective would lead to different recommendations and different streaming behaviour. This comparison helps determine whether the Weight Advisor responds meaningfully to the goal it is given or produces similar recommendations regardless of the requested objective.
+
+    The three personas do not use different streaming algorithms. Quality Control uses the same quality-selection method in every experiment. The only difference is the goal given to the Weight Advisor, which may lead it to recommend different parameter values.During the pilot tests, one common goal caused all three personas to
+    focus too much on the transition cost. This made their recommendations very similar. The different goals were then evaluated to see if each persona could follow its intended goal or not.The results for the three personas are presented in Chapter~7.
+
+    \section{Recommendation Validation}
+    \label{sec:recommendation-validation}
+
+    Each recommendation is checked in two stages. The first stage checks the format of the response which should be a valid JSON object and must contain at least one network context: poor, moderate or good. If the response cannot be converted into the expected format, it cannot be used as a new recommendation.
+    
+    The second stage uses a guardrail. This is a normal programmed check and does not use the language model. For each network context, the guardrail checks whether at least two different parameter sets have previously been tested. It then checks whether the recommended values are within the range of values already observed for that context.The guardrail returns a pass or fail verdict together with the reason for that decision.
+
+    The current implementation does not require all seven parameter fields to be present in every context. If one field is missing, the available fields are still checked and the missing field is skipped. This is a limitation of the validation process because an incomplete recommendation may still pass through part of the checking procedure.
+
+    The recommendation returned by the advisor, the guardrail verdict and the values applied by the simulator are recorded separately. This is important because these three records may not always be identical. For example, the advisor may decide that there is not enough evidence to change a particular context. In this case, the decision is recorded,but no new values are applied for that context.
+
+    In these experiments, the guardrail checks each recommendation and records whether it passes or fails.However, its decision does not stop a recommendation from being used. Any recommendation that has the correct format can still be applied to the simulation. For this reason, the experiments test the advisor in an exploratory setting rather than as a fully protected system. Chapter~7 reports how many recommendations passed or failed the guardrail and explains the main reasons for failure.
+
+    \section{Experimental Conditions}
+    \label{sec:experimental-conditions}
+
+    The final experiment compares a non-agentic baseline with three agentic conditions: energy-focused,QoE-focused and balanced. This section explains what changes between these conditions and how the recommended parameters are used.
+
+    \subsection{Non-Agentic Baseline}
+
+    The baseline run uses the default controller parameters for the entire session. This run provides the first set of results that the advisor can examine before making recommendations for later runs.
+
+    \subsection{Agentic Conditions}
+
+    Each persona is evaluated over ten runs. Run~1 is the non-agentic baseline, while Runs~2--10 are agentic. Every run contains three clients. Before each agentic run begins, the Weight Advisor examines the results collected from earlier runs and produces a new recommendation for each network context.
+    
+    At the start of an agentic run, the simulator uses the most recent parameters recommended for the moderate network context. If the advisor did not provide a moderate-context recommendation, the existing parameters remain in use.
+
+    During streaming, each \texttt{VirtualClient} checks its network context after every five segment decisions. If suitable recommended parameters are available, the client changes to the set prepared for the current poor, moderate or good context. This allows the controller parameters to respond to changes
+    in network conditions without checking them after every segment.
+
+    The Weight Advisor is called only before a run begins. It is not called while segments are being requested or downloaded. All decisions made during a run use the recommendations that were already available when that run started.
+
+    \section{Experimental Run Structure}
+    \label{sec:run-structure-ch6}
+
+    Each advisor persona was evaluated over ten runs, with three clients in every run. Run~1 used the fixed baseline parameters, while Runs~2--10 used new recommendations produced by the Weight Advisor.
+
+    \begin{table}[H]
+    \centering
+    \caption{Experimental run structure for each advisor persona.}
+    \label{tab:run-matrix-ch6}
+    \small
+    \begin{tabular}{lcc}
+    \toprule
+    \textbf{Run type} & \textbf{Runs} & \textbf{Client sessions} \\
+    \midrule
+    Baseline & 1 & 3 \\
+    Agentic & 9 & 27 \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+
+    Across all three personas, the experiment produced nine baseline client sessions and 81 agentic client sessions. Each result is identified by its session ID snd client ID.
+    
+    The baseline and agentic runs used different traces from the same fixed collection.Therefore, the final experiment compares their overall behaviour across different network conditions.
+
+    \section{Issues Identified During Pilot Testing}
+    \label{sec:pilot-refinement}
+
+    The pilot experiments identified several problems that were corrected before the final evaluation. First, the original advisor had only an energy-focused goal. Energy-focused, QoE-focused and balanced personas were introduced so that the effect of different objectives could be compared.
+
+    The advisor also confused controller parameters with larger outcome values because they were stored together. These values were separated into clearly labelled groups, and the expected parameter range was added to the instructions. The prompt was also corrected after a shared instruction caused all personas to focus too strongly on transition cost.
+
+    Finally, the accumulated evidence exceeded the language model's original context limit. A larger context window and shorter prompt instructions were used for the final experiment. Results produced before these corrections are treated as pilot findings and are reported separately from the final evaluation in Chapter~7.
+
+    \section{Evaluation Measures}
+    \label{sec:evaluation-measures-ch6}
+
+    The baseline and agentic conditions are evaluated using measures related to playback quality, stability and system behaviour. These measures are summarised in Table~\ref{tab:evaluation-measures-ch6}.
+
+    \begin{table}[H]
+    \centering
+    \caption{Measures used in the evaluation.}
+    \label{tab:evaluation-measures-ch6}
+    \small
+    \begin{tabularx}{\textwidth}{p{3.8cm}X}
+    \toprule
+    \textbf{Measure} & \textbf{Meaning} \\
+    \midrule
+    Average selected quality & Average quality level selected during a session. \\
+    Stall count & Number of times playback stopped because the buffer was empty. \\
+    Rebuffering time & Total time for which playback was stalled. \\
+    Quality switches & Number of changes between quality levels. \\
+    QoE score & Overall score based on quality, stalls and quality changes. \\
+    Transition penalty & Modelled cost calculated from changes in quality level. \\
+    Cache-hit ratio & Proportion of requests served from the edge cache. \\
+    Prefetch requests & Number of segments requested in advance. \\
+        Cache-full stops & Number of prefetch attempts stopped because the cache was full. \\
+    \bottomrule
+    \end{tabularx}
+    \end{table}
+
+    The transition penalty is a relative simulation measure and does not represent physical energy measured from hardware. The measures are considered together because an improvement in one result may cause poorer performance in another. For example, staying at the lowest quality may reduce switching and transition cost, but it does not necessarily provide a better viewing experience.
+
+    \section{Analysis and Presentation}
+
+    Results are first checked by client, persona and trace scenario. Box plots are used to show the distribution of agentic client sessions for each persona.Separate figures report average quality,stalls or rebuffering, quality switches, QoE and the modelled transition penalty. If all observations for a measure are identical, this is stated and an uninformative figure is avoided.
+
+    Each figure is supported by a table containing the number of observations, mean, median and spread. Matched differences are used only for the pilot pairs that share the same inputs. The main final comparison is descriptive because its single baseline run and agentic runs use different traces.
+
+    Results are also separated by poor, moderate and good network contexts. An overall average could otherwise hide a policy that helps difficult traces but reduces quality unnecessarily under good conditions. Adverse, unchanged and rejected cases are included in the discussion rather than removed.
+
+    \section{Chapter Summary}
+
+    This chapter described the evaluation of fixed and agent-recommended parameters. Each persona was tested across ten runs, with three clients in each run. The first run provided baseline evidence, while the remaining runs requested new recommendations before streaming began. The guardrail verdict was stored for analysis but was not enforced during the experiments.
+
+    The chapter also separated the pilot work from the final experiment, defined the evaluation measures and explained the limitations of the comparison. Chapter~7 presents the results, including improvements, unchanged outcomes, reductions in performance, declined recommendations and invalid responses.
+
+    \chapter{Results and Discussion}
+    \label{chap:results-discussion}
+
+    \section{Introduction}
+
+    This chapter presents and discusses the results of the final evaluation described in Chapter~6. It compares the energy-focused, QoE-focused and balanced advisor personas across repeated runs. The results are examined using playback quality, stalls, rebuffering, quality switching, QoE and the modelled transition penalty. 
+
+    \section{Final Evaluation}
+    \label{sec:final-results}
+
+    The final experiment evaluated the energy-focused, QoE-focused and balanced personas after the pilot problems described in Chapter~6 had been corrected. Each persona was tested over ten runs with three clients per run. Run~1 used the fixed baseline parameters, while Runs~2--10 requested fresh recommendations before streaming began. This produced nine baseline client sessions and 81 agentic client sessions across the three personas.
+
+    The baseline and agentic runs used different bandwidth traces from the same fixed collection. The results therefore compare the overall behaviour of the conditions across the selected network traces. The variation in result can hence be only because of the weight paramters and newtwork trace.
+
+    Table~\ref{tab:final-summary} reports the mean of the six main evaluation measures. Figures~\ref{fig:final-qoe}--\ref{fig:final-energy} show their distributions as box plots.
+
+    \begin{table}[H]
+    \centering
+    \caption{Mean results for the baseline and three advisor personas.}
+    \label{tab:final-summary}
+    \small
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Measure} & \textbf{Baseline} & \textbf{Energy-focused} & \textbf{QoE-focused} & \textbf{Balanced} \\
+    \midrule
+    Total QoE & 205,100.00 & 138,372.85 & 131,322.56 & 236,520.78 \\
+    Average selected quality tier & 3.96 & 2.31 & 2.22 & 3.30 \\
+    Stall count & 0.00 & 0.56 & 0.22 & 0.41 \\
+    Total rebuffering time (s) & 0.00 & 2.47 & 2.46 & 2.49 \\
+    Quality-switch count & 1.00 & 0.89 & 0.63 & 1.30 \\
+    Modelled transition penalty & 1.50 & 1.40 & 0.92 & 1.96 \\
+    \bottomrule
+    \end{tabular}}
+    \end{table}
+
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figures/result_total_qoe.jpg}
+    \caption{Distribution of total QoE for the baseline and three advisor personas.}
+    \label{fig:final-qoe}
+    \end{figure}
+
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figures/result_average_quality.jpg}
+    \caption{Distribution of average selected quality for the baseline and three advisor personas.}
+    \label{fig:final-quality}
+    \end{figure}
+
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figures/result_stall_count.jpg}
+    \caption{Distribution of stall counts for the baseline and three advisor personas.}
+    \label{fig:final-stalls}
+    \end{figure}
+
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figures/result_switch_count.jpg}
+    \caption{Distribution of quality-switch counts for the baseline and three advisor personas.}
+    \label{fig:final-switches}
+    \end{figure}
+
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figures/result_energy_penalty.jpg}
+    \caption{Distribution of the modelled transition penalty for the baseline and three advisor personas.}
+    \label{fig:final-energy}
+    \end{figure}
+
+    \subsection{Overall Comparison}
+
+    The balanced persona achieved the highest mean QoE among the three agentic conditions. Its mean QoE was 236,520.78, compared with 205,100.00 for the pooled baseline. It also achieved a higher average quality than the other two personas, although it remained below the baseline average. This improvement was accompanied by more quality switches and a higher transition penalty, showing that the balanced persona accepted additional adaptation cost in return for better quality and QoE.
+
+    The energy-focused and QoE-focused personas both produced lower mean QoE and lower average quality than the baseline. They also introduced stalls where none appeared in the pooled baseline. Rebuffering was similar across all three agentic personas, at approximately 2.5 seconds per session. Because the baseline and agentic runs used different traces, these differences should be interpreted as descriptive results rather than as effects caused only by the advisor.
+
+   \subsection{Comparison of the Energy-Focused and QoE-Focused Personas}
+
+    The energy-focused and QoE-focused personas produced more similar results than expected. Their average selected quality differed by only 0.09, and their mean QoE values were also close. In addition, the QoE-focused persona recorded a lower transition penalty than the energy-focused persona, which was not the expected result based on their assigned goals.
+
+    One possible reason is that the local language model was used without task-specific fine-tuning. It was asked to convert a short written objective into seven numerical controller parameters using only the prompt and stored experimental evidence. Although the prompt described the purpose of each persona, the model had not been trained specifically to map energy and QoE objectives to suitable parameter values.
+
+    This is treated as a limitation of the model configuration used in this study. The results do not prove that all language models would behave in the same way because other models and fine-tuned versions were not evaluated. They show only that prompt-based persona changes were not sufficient to produce a clear and consistent difference with the model used in this experiment.
+
+    \subsection{Median and Spread}
+    \label{sec:final-median-spread}
+
+    The mean alone does not show whether most sessions behaved similarly. Table~\ref{tab:final-median-spread} therefore reports the median and interquartile range (IQR) of total QoE for the 27 agentic client sessions produced by each persona.
+
+    \begin{table}[H]
+    \centering
+    \caption{Mean, median and IQR of total QoE for each persona.}
+    \label{tab:final-median-spread}
+    \small
+    \begin{tabular}{lrrr}
+    \toprule
+    \textbf{Persona} & \textbf{Mean} & \textbf{Median} & \textbf{IQR} \\
+    \midrule
+    Energy-focused & 138,372.85 & 26,250.00 & 279,579.98 \\
+    QoE-focused & 131,322.56 & 26,250.00 & 209,838.40 \\
+    Balanced & 236,520.78 & 259,673.33 & 378,000.00 \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+
+    The energy-focused and QoE-focused personas both had a median QoE of 26,250, which is the score produced when a session remains at the lowest quality. Their means were higher because a smaller number of better sessions raised the average. The balanced persona had a median above its mean, which indicates that some poor sessions reduced its average. Its wider IQR also shows that its results varied more across the selected traces.
+
+    \subsection{Results by Trace Scenario}
+    \label{sec:final-scenario-breakdown}
+
+    The results were compared across the nine agentic trace scenarios to check whether the overall findings were caused by only one or two unusual traces.
+
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figures/result_scenario_total_qoe.jpg}
+    \caption{Total QoE for each client session grouped by trace scenario.}
+    \label{fig:final-scenario-qoe}
+    \end{figure}
+
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figures/result_scenario_average_quality.jpg}
+    \caption{Average selected quality for each client session grouped by trace scenario.}
+    \label{fig:final-scenario-quality}
+    \end{figure}
+
+    The main pattern was spread across several trace scenarios rather than being caused by one isolated case. Balanced generally produced higher QoE and quality than the other personas, while lowest-quality sessions occurred across several scenarios for the energy-focused and QoE-focused personas. However, the different traces used by the baseline and agentic runs still limit direct causal comparison.
+
+    \section{Discussion}
+    \label{sec:discussion}
+
+    In the final experiment, the balanced persona produced the strongest overall agentic result. It achieved the highest mean and median QoE among the personas and maintained a higher average quality than the energy-focused and QoE-focused conditions. However, it also produced more switching and a higher transition penalty. Its result should therefore be understood as a trade-off rather than a reduction in every cost.
+
+    The energy-focused and QoE-focused personas did not separate as clearly as intended. This suggests that changing a short goal statement is not always enough to produce reliable numerical differences in the recommended controller parameters. Future work could use more explicit parameter guidance, a larger language model or additional repeated trials.
+
+    The study also has important limitations. The final baseline and agentic sessions used different bandwidth traces, the trace collection contained relatively few poor-network segments, and the transition penalty was not calibrated against physical energy measurements. In addition, the guardrail was not enforced. The results demonstrate behaviour within this simulation and trace set, but they do not establish universal improvements or measured hardware-energy savings.
+
+    \section{Chapter Summary}
+
+    This chapter presented the final comparison of the three Weight Advisor personas. The balanced persona produced the strongest overall agentic result, while the energy-focused and QoE-focused personas behaved more similarly than expected. The findings show the potential of evidence-based parameter advice, but they also highlight the need for matched traces, clearer persona control and enforced validation in future work.
+
+    \chapter{Conclusion and Future Work}
+    \label{chap:conclusion}
+
+    \section{Research Summary and Main Findings}
+
+    This thesis investigated whether an offline Weight Advisor could use results from earlier experiments to recommend controller parameters for a later adaptive video streaming run. The advisor did not replace the live streaming controller. Traffic Optimisation continued to select the representation for each segment, while Quality Control managed caching, remote retrieval and prefetching. The difference between the two experimental modes was the source of the Traffic Optimisation parameters: the non-agentic baseline used fixed values, while the agentic runs used recommendations produced from stored evidence.
+
+    The system was evaluated using three different advisor personnas which are energy-focused, QoE-focused and balanced. The balanced persona produced the strongest overall agentic result. It achieved the highest mean QoE among the three personas and was the only agentic condition whose mean QoE exceeded the pooled baseline. However, it also produced more quality changes and a higher modelled transition penalty. Its result therefore represents a trade-off rather than an improvement in every measure.
+
+    The energy-focused and QoE-focused personas behaved more similarly than expected. Their average quality and QoE were close, and the QoE-focused persona produced a lower transition penalty than the energy-focused persona. This suggests that changing a short goal statement was not always enough to make the local language model make a drastic impact on the controller behaviour. 
+
+\section{Research Contributions}
+
+The main contribution of this research is an event-driven adaptive streaming simulator that supports several clients with separate videos, bandwidth traces, playback states, decision histories and caches. The same streaming implementation is used in the agentic and non-agentic conditions, which allows their behaviour to be compared without changing the underlying segment-processing logic.
+
+A second contribution is the integration of an offline Weight Advisor with persistent experimental records. The advisor examines completed evidence and recommends seven Traffic Optimisation parameters for poor, moderate and good network contexts. Recommendations, guardrail verdicts, applied values and measured outcomes are stored separately, providing a traceable connection between earlier evidence and a later streaming result.
+
+The project also compared three advisor goals within the same system. The model, tools, evidence sources and streaming controller remained unchanged, while only the objective given to the advisor differed. This made it possible to examine whether a change in the prompt was reflected in the recommended parameters and final streaming behaviour.
+
+\section{Limitations}
+
+The final baseline and agentic sessions did not use matched bandwidth traces. Differences between them may therefore have been influenced by both the recommended parameters and the network conditions. The trace collection also contained more good-network observations than poor or moderate ones, so the findings for difficult network conditions are supported by less evidence.
+
+The modelled transition penalty is a relative simulation value based on quality-tier changes. It is not a direct measurement of GPU power, electricity use or edge-transcoding energy. The Weight Advisor was also based on one locally hosted language model that was not fine-tuned for adaptive-streaming control. These choices limit how widely the findings can be generalised.
+
+Finally, the deterministic guardrail was recorded but not enforced during the final experiment. Parseable recommendations could be applied even when the guardrail found that they lacked enough comparative evidence or contained values outside previously tested ranges. The agentic condition evaluated in this thesis should therefore be understood as exploratory rather than ready for deployment.
+
+\section{Future Work}
+
+
+
+Future experiments should use matched runs in which every client, video and bandwidth trace is tested with the baseline parameters and with each advisor persona. This would make it easier to isolate the effect of the recommended parameters. A larger trace collection with more poor and moderate conditions would also provide a stronger test of the context-specific recommendations.
+
+The guardrail should be enforced in a future version so that incomplete or unsupported recommendations cannot be applied. The prompts could also give clearer guidance about how each objective should affect the seven controller parameters. Comparing the Weight Advisor with other tuning methods, such as grid search or Bayesian optimisation, would help determine whether the language-model approach provides a real advantage.
+
+If future work aims to make physical energy claims, the simulation should be connected to a calibrated hardware model or direct power measurements. Complete prompts, tool outputs, raw model responses, parsed values and validation decisions should also be stored for every advisor call to improve reproducibility and auditing.
+
+\section{Personal Learning and Reflection}
+
+This project gave me practical experience in several areas that were new to me. I learned how adaptive video streaming works, including segment-based delivery, bitrate selection, throughput estimation, playback buffers, quality switching and rebuffering. Developing the simulator helped me understand how these parts affect one another.
+
+I also developed a better understanding of edge computing. In particular, I learned how quality selection, client-specific caching, remote retrieval and prefetching can be supported at the edge. Separating the physical Client from its corresponding VirtualClient helped me understand how the state of several clients can be kept independent while they use the same edge system.
+
+Another important part of the project was learning to use CrewAI and locally hosted large language models. I gained experience in defining an agent's role and goal, creating tools for reading experimental evidence, writing structured prompts and processing model responses. I learned that a response cannot be accepted only because it appears reasonable. Recommendations must be checked, recorded and linked to the values that were actually used.
+
+While working with CrewAI, I also learned how multi-agent work can be organised in sequential and hierarchical processes. In a sequential process, tasks are completed in a fixed order, and the output of one task can be passed to the next agent. In a hierarchical process, a manager agent coordinates the work, assigns tasks to specialist agents and reviews their outputs. Studying these structures helped me understand how agents can divide responsibilities and work towards a shared objective. The final system in this thesis uses the Weight Advisor workflow for parameter recommendations, so these wider multi-agent structures are discussed as part of my learning rather than as features evaluated in the final experiment.
+
+The project also improved my programming, debugging and experimental-analysis skills. Several problems became clear only after I compared the recorded results with the intended system behaviour.
+
+\section{Final Conclusion}
+
+This thesis developed and evaluated an evidence-based Weight Advisor for an edge-assisted adaptive streaming simulator. The balanced persona produced the most promising agentic result, while the energy-focused and QoE-focused personas were less clearly separated. The study demonstrates that offline recommendations can influence streaming behaviour, but stronger controls, matched experiments, enforced validation and physical energy measurements are needed before the approach can be considered reliable for practical deployment.
+%
+\backmatter
+%
+%
+   \printbibliography
+\end{document}

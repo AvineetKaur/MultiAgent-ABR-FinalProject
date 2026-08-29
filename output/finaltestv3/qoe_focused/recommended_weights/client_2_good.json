@@ -1,0 +1,11 @@
+{
+  "switch_cost_weight": 0.6,
+  "stall_weight": 0.8,
+  "energy_weight": 2.0,
+  "marginal_utility_threshold": 0.4,
+  "low_buffer_scale_factor": 1.0,
+  "medium_buffer_scale_factor": 1.0,
+  "high_buffer_scale_factor": 1.0,
+  "changed": true,
+  "reasoning": "LIVE PROBE -- guardrail deliberately bypassed to test this recommendation directly. Original model reasoning: Good network conditions allow for lower penalties to maximize quality without excessive energy consumption."
+}

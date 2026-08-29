@@ -1,0 +1,11 @@
+{
+  "switch_cost_weight": 0.5,
+  "stall_weight": 1.2,
+  "energy_weight": 3.0,
+  "marginal_utility_threshold": 0.4,
+  "low_buffer_scale_factor": 0.8,
+  "medium_buffer_scale_factor": 1.0,
+  "high_buffer_scale_factor": 1.2,
+  "changed": true,
+  "reasoning": "LIVE PROBE -- guardrail deliberately bypassed to test this recommendation directly. Original model reasoning: Higher stall_weight and energy_weight penalize poor network conditions more, while lower switch_cost_weight allows for more quality switches when needed."
+}

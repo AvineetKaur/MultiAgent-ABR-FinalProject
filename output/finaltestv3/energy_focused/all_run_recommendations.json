@@ -1,0 +1,1056 @@
+[
+  {
+    "run_index": 0,
+    "is_baseline_seed_run": true,
+    "traces": {
+      "client_1": "test1_client1",
+      "client_2": "test1_client2",
+      "client_3": "test1_client3"
+    },
+    "recommendations": {}
+  },
+  {
+    "run_index": 1,
+    "is_baseline_seed_run": false,
+    "traces": {
+      "client_1": "test2_client1",
+      "client_2": "test2_client2",
+      "client_3": "test2_client3"
+    },
+    "recommendations": {
+      "client_1": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Higher stall and energy penalties, lower buffer scaling to prioritize quality under poor network conditions."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.5,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "Balanced approach with moderate penalties for stalls and energy, adjusted buffer scaling based on moderate network conditions."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 2.0,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.2,
+          "low_buffer_scale_factor": 0.95,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.05,
+          "changed": true,
+          "reasoning": "Lower penalties for stalls and energy, slight buffer scaling adjustments to optimize under good network conditions."
+        }
+      },
+      "client_2": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Higher switch_cost_weight and stall_weight reduce unnecessary quality switches and stalls, while lower energy_weight allows for higher quality choices without excessive energy consumption. The marginal_utility_threshold is set slightly above the default to ensure upgrades are justified. Adjustments were made based on past performance in poor network conditions."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.5,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "Lower switch_cost_weight and stall_weight allow for more frequent quality switches, while maintaining a balance with energy_weight to avoid excessive energy consumption. The marginal_utility_threshold is kept low to ensure upgrades are justified. Adjustments were made based on past performance in moderate network conditions."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 2.0,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.2,
+          "low_buffer_scale_factor": 0.95,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.05,
+          "changed": true,
+          "reasoning": "Lower switch_cost_weight and stall_weight allow for more frequent quality switches, while maintaining a balance with energy_weight to avoid excessive energy consumption. The marginal_utility_threshold is kept very low to ensure upgrades are justified. Adjustments were made based on past performance in good network conditions."
+        }
+      },
+      "client_3": {
+        "poor": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 1.2,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The poor context had higher stall counts and forced downgrades compared to the moderate and good contexts. Adjusted weights to prioritize energy savings while keeping stalls and forced downgrades within acceptable bounds."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.0,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "The moderate context had a balance between stalls and forced downgrades, but higher energy penalties compared to the good context. Adjusted weights to reduce energy consumption without compromising quality too much."
+        },
+        "good": {
+          "switch_cost_weight": 0.4,
+          "stall_weight": 1.1,
+          "energy_weight": 2.8,
+          "marginal_utility_threshold": 0.35,
+          "low_buffer_scale_factor": 0.7,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.3,
+          "changed": true,
+          "reasoning": "The good context had the lowest energy penalties and acceptable stalls, but higher switch counts compared to the poor and moderate contexts. Adjusted weights to minimize switching while maintaining low energy consumption."
+        }
+      }
+    }
+  },
+  {
+    "run_index": 2,
+    "is_baseline_seed_run": false,
+    "traces": {
+      "client_1": "test3_client1",
+      "client_2": "test3_client2",
+      "client_3": "test3_client3"
+    },
+    "recommendations": {
+      "client_1": {
+        "poor": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.0,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Based on recent sessions, higher stall and energy penalties are needed to avoid quality switches under poor network conditions."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 1.5,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "Moderate network conditions require a balance between avoiding quality switches and managing energy consumption."
+        },
+        "good": {
+          "switch_cost_weight": 0.8,
+          "stall_weight": 1.2,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.35,
+          "low_buffer_scale_factor": 0.95,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.05,
+          "changed": true,
+          "reasoning": "Good network conditions allow for lower penalties to encourage quality switches while maintaining energy efficiency."
+        }
+      },
+      "client_2": {
+        "poor": {
+          "switch_cost_weight": 0.7,
+          "stall_weight": 1.2,
+          "energy_weight": 3.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The 'poor' context had higher energy penalties and more forced downgrades compared to other contexts. Adjusted weights to reduce energy consumption while maintaining acceptable quality."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.1,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.45,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "The 'moderate' context had a balanced performance, but higher energy penalties. Adjusted weights to reduce energy consumption slightly while maintaining quality."
+        },
+        "good": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 1.0,
+          "energy_weight": 2.8,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.95,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.05,
+          "changed": true,
+          "reasoning": "The 'good' context had the best performance, but still some energy penalties. Adjusted weights to reduce energy consumption further while maintaining quality."
+        }
+      },
+      "client_3": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Based on recent sessions, higher switch_cost_weight and stall_weight values reduced energy consumption while keeping stalls within acceptable bounds."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.0,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "For moderate network conditions, a balanced approach with slightly lower switch_cost_weight and stall_weight values while maintaining energy efficiency was effective."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 1.5,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.2,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": false,
+          "reasoning": "No significant changes needed for good network conditions as the most recent weights already provided optimal energy savings without compromising quality."
+        }
+      }
+    }
+  },
+  {
+    "run_index": 3,
+    "is_baseline_seed_run": false,
+    "traces": {
+      "client_1": "test4_client1",
+      "client_2": "test4_client2",
+      "client_3": "test4_client3"
+    },
+    "recommendations": {
+      "client_1": {
+        "poor": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 1.2,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The 'poor' context had higher stall counts and forced downgrades compared to the baseline. Adjusted weights to reduce stalls and energy consumption."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.0,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "The 'moderate' context had a balanced performance but could still reduce energy consumption without increasing stalls or forced downgrades."
+        },
+        "good": {
+          "switch_cost_weight": 0.4,
+          "stall_weight": 0.8,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": false,
+          "reasoning": "The 'good' context had the best performance with low stalls and forced downgrades, so no changes were recommended."
+        }
+      },
+      "client_2": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The 'poor' context had higher stall counts and forced downgrades compared to the baseline. Adjusted weights to reduce stalls and energy consumption."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.5,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "The 'moderate' context had a balance of stalls and forced downgrades. Adjusted weights to optimize energy consumption without compromising quality."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 2.0,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.95,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.05,
+          "changed": true,
+          "reasoning": "The 'good' context had low stalls and forced downgrades. Adjusted weights to further reduce energy consumption."
+        }
+      },
+      "client_3": {
+        "poor": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 1.2,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The 'poor' context had higher stall counts and forced downgrades compared to the baseline. Adjusted weights to reduce stalls and energy consumption."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.0,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "The 'moderate' context had a balance of stalls and forced downgrades. Adjusted weights to optimize energy savings without increasing stalls."
+        },
+        "good": {
+          "switch_cost_weight": 0.4,
+          "stall_weight": 1.1,
+          "energy_weight": 2.8,
+          "marginal_utility_threshold": 0.5,
+          "low_buffer_scale_factor": 0.7,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.3,
+          "changed": true,
+          "reasoning": "The 'good' context had lower stalls and forced downgrades. Adjusted weights to maximize energy savings while maintaining acceptable performance."
+        }
+      }
+    }
+  },
+  {
+    "run_index": 4,
+    "is_baseline_seed_run": false,
+    "traces": {
+      "client_1": "test5_client1",
+      "client_2": "test5_client2",
+      "client_3": "test5_client3"
+    },
+    "recommendations": {
+      "client_1": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Based on recent sessions, higher switch_cost_weight and stall_weight values reduced energy consumption while keeping stalls within acceptable bounds."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.5,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "For moderate network conditions, a balanced approach with lower switch_cost_weight and stall_weight values while maintaining energy efficiency was effective."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 2.0,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": false,
+          "reasoning": "No enough data to compare weight-sets for good network conditions, so keeping the most recent known weights unchanged."
+        }
+      },
+      "client_2": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 1.5,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Based on recent sessions, a higher switch_cost_weight and stall_weight reduced energy consumption while keeping stalls within acceptable bounds."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 1.0,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "For moderate network conditions, a balanced set of weights reduced energy consumption without significantly impacting stalls or forced downgrades."
+        },
+        "good": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 0.8,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": true,
+          "reasoning": "In good network conditions, a lower switch_cost_weight and stall_weight allowed for more aggressive quality switching without causing excessive energy consumption or stalls."
+        }
+      },
+      "client_3": {
+        "poor": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 1.2,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Higher stall_weight and energy_weight penalize poor network conditions more, while lower switch_cost_weight allows for more quality switches when necessary."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.0,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "Balanced weights to handle moderate network conditions effectively, with a slight emphasis on energy efficiency."
+        },
+        "good": {
+          "switch_cost_weight": 0.4,
+          "stall_weight": 0.8,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.35,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": false,
+          "reasoning": "No enough data to compare weight-sets, so keeping the most recent known weights unchanged."
+        }
+      }
+    }
+  },
+  {
+    "run_index": 5,
+    "is_baseline_seed_run": false,
+    "traces": {
+      "client_1": "test6_client1",
+      "client_2": "test6_client2",
+      "client_3": "test6_client3"
+    },
+    "recommendations": {
+      "client_1": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The 'poor' context had higher stall counts and forced downgrades compared to the baseline. Adjusted weights to reduce stalls and energy consumption."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.5,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.1,
+          "high_buffer_scale_factor": 1.3,
+          "changed": true,
+          "reasoning": "The 'moderate' context had moderate stalls and forced downgrades. Adjusted weights to balance energy savings with acceptable QoE."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 2.0,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.2,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.2,
+          "high_buffer_scale_factor": 1.4,
+          "changed": true,
+          "reasoning": "The 'good' context had low stalls and forced downgrades. Adjusted weights to maximize energy savings without compromising QoE."
+        }
+      },
+      "client_2": {
+        "poor": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 1.2,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Higher stall_weight and energy_weight penalize poor network conditions more, reducing unnecessary quality switches and energy consumption."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.0,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "Balanced weights to minimize energy consumption while maintaining acceptable stalls and quality switches."
+        },
+        "good": {
+          "switch_cost_weight": 0.4,
+          "stall_weight": 0.8,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.35,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": false,
+          "reasoning": "No enough data to compare weight-sets, so keeping the most recent known weights unchanged."
+        }
+      },
+      "client_3": {
+        "poor": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 1.2,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The 'poor' context had higher stall counts and forced downgrades compared to other contexts, so increased stall_weight and energy_weight to prioritize stability and reduce energy waste."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.0,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.45,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.1,
+          "high_buffer_scale_factor": 1.3,
+          "changed": true,
+          "reasoning": "The 'moderate' context had a balance between stalls and energy consumption, so adjusted weights to optimize both while maintaining acceptable performance."
+        },
+        "good": {
+          "switch_cost_weight": 0.4,
+          "stall_weight": 0.8,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.35,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.2,
+          "high_buffer_scale_factor": 1.4,
+          "changed": true,
+          "reasoning": "The 'good' context had the lowest stall counts and forced downgrades, so reduced weights to further optimize energy consumption without compromising performance."
+        }
+      }
+    }
+  },
+  {
+    "run_index": 6,
+    "is_baseline_seed_run": false,
+    "traces": {
+      "client_1": "test7_client1",
+      "client_2": "test7_client2",
+      "client_3": "test7_client3"
+    },
+    "recommendations": {
+      "client_1": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Based on recent sessions, higher switch_cost_weight and stall_weight values reduced energy consumption while maintaining acceptable stalls and forced downgrades."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.0,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "Moderate network conditions showed that slightly lower switch_cost_weight and stall_weight values, along with a balanced energy_weight, led to better energy efficiency without compromising quality."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 1.5,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.2,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": false,
+          "reasoning": "Good network conditions did not require any changes to the most recent known weights, as they already produced good energy efficiency and acceptable quality."
+        }
+      },
+      "client_2": {
+        "poor": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 2.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The 'poor' context had higher stall counts and forced downgrades compared to other contexts. Lowering the switch_cost_weight and increasing the energy_weight helps reduce unnecessary quality switches, while maintaining a reasonable stall_weight."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.7,
+          "stall_weight": 1.5,
+          "energy_weight": 1.2,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.1,
+          "high_buffer_scale_factor": 1.3,
+          "changed": true,
+          "reasoning": "The 'moderate' context had a balanced performance, but there was room for improvement in energy efficiency without compromising quality. Adjustments to switch_cost_weight and energy_weight help optimize energy usage."
+        },
+        "good": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.2,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.45,
+          "low_buffer_scale_factor": 0.95,
+          "medium_buffer_scale_factor": 1.15,
+          "high_buffer_scale_factor": 1.35,
+          "changed": true,
+          "reasoning": "The 'good' context had the best performance, but there was still potential for further energy savings without increasing stalls or forced downgrades. Lowering switch_cost_weight and slightly reducing stall_weight helps achieve this."
+        }
+      },
+      "client_3": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 1.5,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Based on recent sessions, higher switch_cost_weight and stall_weight values reduce quality switches and stalling without significantly impacting QoE or energy consumption."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 1.2,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "For moderate network conditions, balanced weights provide a good trade-off between energy savings and maintaining acceptable QoE."
+        },
+        "good": {
+          "switch_cost_weight": 0.8,
+          "stall_weight": 1.0,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.35,
+          "low_buffer_scale_factor": 0.95,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.05,
+          "changed": true,
+          "reasoning": "In good network conditions, lower switch_cost_weight and stall_weight values allow for more aggressive quality switching without causing excessive stalling or energy waste."
+        }
+      }
+    }
+  },
+  {
+    "run_index": 7,
+    "is_baseline_seed_run": false,
+    "traces": {
+      "client_1": "test8_client1",
+      "client_2": "test8_client2",
+      "client_3": "test8_client3"
+    },
+    "recommendations": {
+      "client_1": {
+        "poor": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 1.2,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.7,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.5,
+          "changed": true,
+          "reasoning": "The 'poor' context has shown that higher stall penalties and lower energy costs lead to better QoE with fewer quality switches."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.0,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.4,
+          "changed": true,
+          "reasoning": "The 'moderate' context has shown that a balance between stall penalties and energy costs results in the best QoE."
+        },
+        "good": {
+          "switch_cost_weight": 0.7,
+          "stall_weight": 0.8,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.3,
+          "changed": true,
+          "reasoning": "The 'good' context has shown that lower stall penalties and slightly higher energy costs lead to better QoE with fewer quality switches."
+        }
+      },
+      "client_2": {
+        "poor": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.0,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Based on recent sessions, higher stall and energy penalties are needed to avoid quality switches under poor network conditions."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 1.5,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "Moderate network conditions require a balance between energy savings and avoiding quality switches, so lower penalties are appropriate."
+        },
+        "good": {
+          "switch_cost_weight": 0.8,
+          "stall_weight": 1.0,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.95,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.05,
+          "changed": true,
+          "reasoning": "Good network conditions allow for more aggressive energy savings without impacting quality, so lower penalties are recommended."
+        }
+      },
+      "client_3": {
+        "poor": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 1.2,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The 'poor' context has shown that higher switch_cost_weight and stall_weight values reduce energy consumption while keeping stalls within acceptable bounds."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.0,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "The 'moderate' context has shown that a balance between switch_cost_weight and energy_weight is effective, with lower stall_weight values also contributing to energy savings."
+        },
+        "good": {
+          "switch_cost_weight": 0.4,
+          "stall_weight": 0.8,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": false,
+          "reasoning": "The 'good' context has shown that the most recent known weights are already effective, with no need for adjustment."
+        }
+      }
+    }
+  },
+  {
+    "run_index": 8,
+    "is_baseline_seed_run": false,
+    "traces": {
+      "client_1": "test9_client1",
+      "client_2": "test9_client2",
+      "client_3": "test9_client3"
+    },
+    "recommendations": {
+      "client_1": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Higher switch_cost_weight and stall_weight reduce unnecessary quality switches and stalls, while lower energy_weight allows for higher-quality selections despite the risk of increased energy consumption."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.5,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "Balanced weights to minimize energy consumption while maintaining acceptable quality and reducing stalls."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 2.0,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.2,
+          "low_buffer_scale_factor": 0.95,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.05,
+          "changed": true,
+          "reasoning": "Lower weights to maximize energy efficiency while ensuring quality and reducing stalls."
+        }
+      },
+      "client_2": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The 'poor' context had higher stall counts and forced downgrades compared to the baseline. Lowering switch_cost_weight and energy_weight, while keeping stall_weight relatively high, helps reduce unnecessary switches and energy consumption without compromising quality too much."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.0,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "The 'moderate' context had a balanced performance, but there was room for reducing energy consumption without significantly impacting quality. Lowering switch_cost_weight and energy_weight slightly while keeping stall_weight moderate helps achieve this balance."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 1.5,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.2,
+          "low_buffer_scale_factor": 0.95,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.05,
+          "changed": true,
+          "reasoning": "The 'good' context had the best performance, but there was still some energy consumption that could be reduced without compromising quality too much. Lowering switch_cost_weight and energy_weight slightly while keeping stall_weight low helps achieve this."
+        }
+      },
+      "client_3": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.5,
+          "energy_weight": 1.8,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.7,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Based on recent sessions, higher switch_cost_weight and stall_weight values reduce quality switches and stalls without significantly impacting energy consumption."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 3.0,
+          "energy_weight": 1.6,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Moderate buffer scaling factors and energy penalties help balance quality switches, stalls, and energy consumption in moderate network conditions."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 2.5,
+          "energy_weight": 1.4,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Lower buffer scaling factors and energy penalties allow for more aggressive quality switches in good network conditions without excessive stalls or forced downgrades."
+        }
+      }
+    }
+  },
+  {
+    "run_index": 9,
+    "is_baseline_seed_run": false,
+    "traces": {
+      "client_1": "test10_client1",
+      "client_2": "test10_client2",
+      "client_3": "test10_client3"
+    },
+    "recommendations": {
+      "client_1": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Based on recent sessions, a higher switch_cost_weight and stall_weight reduced energy consumption while keeping stalls within acceptable bounds."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.0,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "For moderate network conditions, a balanced approach with slightly lower switch_cost_weight and stall_weight while keeping energy_weight low helped reduce energy consumption without excessive stalls."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 1.5,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.2,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": false,
+          "reasoning": "No enough data to compare weight-sets for good network conditions, so keeping the most recent known weights unchanged."
+        }
+      },
+      "client_2": {
+        "poor": {
+          "switch_cost_weight": 2.0,
+          "stall_weight": 3.0,
+          "energy_weight": 1.5,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "Based on recent sessions, higher stall and energy penalties are needed to avoid quality switches under poor network conditions."
+        },
+        "moderate": {
+          "switch_cost_weight": 1.5,
+          "stall_weight": 2.0,
+          "energy_weight": 1.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "Moderate network conditions allow for a balance between energy savings and maintaining quality, so lower penalties are appropriate."
+        },
+        "good": {
+          "switch_cost_weight": 1.0,
+          "stall_weight": 1.5,
+          "energy_weight": 0.8,
+          "marginal_utility_threshold": 0.2,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": false,
+          "reasoning": "Good network conditions already allow for minimal quality switches, so no changes are necessary."
+        }
+      },
+      "client_3": {
+        "poor": {
+          "switch_cost_weight": 0.5,
+          "stall_weight": 1.2,
+          "energy_weight": 3.0,
+          "marginal_utility_threshold": 0.4,
+          "low_buffer_scale_factor": 0.8,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.2,
+          "changed": true,
+          "reasoning": "The 'poor' context had higher energy penalties and more stalls compared to other contexts, so increased stall_weight and energy_weight were recommended."
+        },
+        "moderate": {
+          "switch_cost_weight": 0.6,
+          "stall_weight": 1.0,
+          "energy_weight": 2.5,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 0.9,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.1,
+          "changed": true,
+          "reasoning": "The 'moderate' context had a balance between energy penalties and stalls, so slight adjustments to switch_cost_weight, stall_weight, and energy_weight were recommended."
+        },
+        "good": {
+          "switch_cost_weight": 0.4,
+          "stall_weight": 0.8,
+          "energy_weight": 2.0,
+          "marginal_utility_threshold": 0.3,
+          "low_buffer_scale_factor": 1.0,
+          "medium_buffer_scale_factor": 1.0,
+          "high_buffer_scale_factor": 1.0,
+          "changed": false,
+          "reasoning": "The 'good' context had the lowest energy penalties and stalls, so no changes were recommended."
+        }
+      }
+    }
+  }
+]
